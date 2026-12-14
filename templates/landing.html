@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Public Infrastructure Management Platform</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% include "_navbar.html" %}
+
+  <main class="container">
+    <header class="header">
+      <h1>Smart Public Infrastructure Management Platform</h1>
+      <p class="subtitle">Report road potholes and streetlight faults, monitor poles in real time, and track repairs end to end.</p>
+    </header>
+
+    <!-- Role Cards -->
+    <section class="portal-grid" aria-label="Portals">
+      <article class="portal-card">
+        <div>
+          <h2>Citizen Portal</h2>
+          <p class="subtitle">Report potholes or faulty streetlights with a photo and GPS location, or track your ticket timeline.</p>
+        </div>
+        <div class="portal-actions">
+          <a href="{{ url_for('citizen_form') }}" class="btn btn-sm">Report Issue</a>
+          <a href="{{ url_for('track_complaints') }}" class="btn btn-secondary btn-sm">Track Ticket</a>
+        </div>
+      </article>
+
+      <article class="portal-card">
+        <div>
+          <h2>Technician Portal</h2>
+          <p class="subtitle">Sign in to view assigned tasks, read alerts, start repairs, and upload after-repair proof photos.</p>
+        </div>
+        <div class="portal-actions">
+          <a href="{{ url_for('technician_home') }}" class="btn btn-sm">Technician Login</a>
+        </div>
+      </article>
+
+      <article class="portal-card">
+        <div>
+          <h2>Admin Dashboard</h2>
+          <p class="subtitle">Assign technicians, manage streetlight poles, run AI road scans, and verify completed repairs.</p>
+        </div>
+        <div class="portal-actions">
+          <a href="{{ url_for('admin_dashboard') }}" class="btn btn-sm">Admin Login</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- Ticket Workflow Overview -->
+    <section class="card" aria-label="Ticket workflow statuses">
+      <h2 style="margin: 0 0 6px; font-size: 1.15rem;">Ticket Workflow Statuses</h2>
+      <p class="subtitle">Every complaint follows a verified lifecycle from detection to final verification ({{ counts.total }} total tickets):</p>
+      <div class="badge-row">
+        {% for st in statuses %}
+          <span class="status-pill status-{{ st|replace(' ', '-') }}">
+            {{ st }}: {{ counts.get(st, 0) }}
+          </span>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+</body>
+</html>

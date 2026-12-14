@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Poles - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% include "_navbar.html" %}
+
+  <main class="container">
+    <header class="header section-header">
+      <div>
+        <h1>Streetlight Poles</h1>
+        <p class="subtitle">Register and edit streetlight poles monitored by hardware and citizens.</p>
+      </div>
+      <div class="portal-actions">
+        <a href="{{ url_for('admin_poles_qr_sheet') }}" class="btn btn-sm">Printable QR Sheet</a>
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert {{ 'alert-error' if cat == 'error' else 'alert-success' }}" role="status">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <!-- Add New Pole -->
+    <section class="card" style="margin-bottom: 20px;">
+      <h2 style="margin-top: 0; font-size: 1.15rem;">Add Pole</h2>
+      <form action="{{ url_for('admin_add_pole') }}" method="POST" class="form-grid">
+        <div class="form-row">
+          <div class="field">
+            <label for="pole_code">Pole Code</label>
+            <input type="text" id="pole_code" name="pole_code" required maxlength="50" placeholder="e.g. POLE-004">
+          </div>
+          <div class="field">
+            <label for="pole_status">Status</label>
+            <select id="pole_status" name="status">
+              {% for st in pole_statuses %}
+                <option value="{{ st }}">{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="pole_location">Location</label>
+          <input type="text" id="pole_location" name="location" required maxlength="255" placeholder="e.g. College East Gate">
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="pole_lat">Latitude <span class="hint">(optional)</span></label>
+            <input type="text" id="pole_lat" name="latitude" placeholder="e.g. 13.214500">
+          </div>
+          <div class="field">
+            <label for="pole_lng">Longitude <span class="hint">(optional)</span></label>
+            <input type="text" id="pole_lng" name="longitude" placeholder="e.g. 74.742100">
+          </div>
+        </div>
+
+        <div>
+          <button type="submit" class="btn">Add Pole</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Existing Poles Table -->
+    <section class="card">
+      <h2 style="margin-top: 0; font-size: 1.15rem;">Registered Poles ({{ poles|length }})</h2>
+      <div class="table-wrap" style="margin-top: 10px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Pole Code</th>
+              <th>Location</th>
+              <th>Coordinates</th>
+              <th>Status</th>
+              <th>Last Heartbeat</th>
+              <th>Edit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if poles %}
+              {% for pole in poles %}
+                <tr>
+                  <td><strong>{{ pole.pole_code }}</strong></td>
+                  <td>{{ pole.location }}</td>
+                  <td>
+                    {% if pole.latitude is not none and pole.longitude is not none %}
+                      {{ pole.latitude }}, {{ pole.longitude }}
+                    {% else %}
+                      <span class="hint">-</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="status-pill pole-{{ pole.status }}">{{ pole.status }}</span>
+                  </td>
+                  <td>{{ pole.last_heartbeat or 'Never' }}</td>
+                  <td>
+                    <div class="portal-actions" style="margin-bottom: 8px;">
+                      <form action="{{ url_for('admin_send_pole_command', pole_code=pole.pole_code) }}" method="POST">
+                        <input type="hidden" name="lamp_cmd" value="1">
+                        <button type="submit" class="btn btn-sm">Lamp ON</button>
+                      </form>
+                      <form action="{{ url_for('admin_send_pole_command', pole_code=pole.pole_code) }}" method="POST">
+                        <input type="hidden" name="lamp_cmd" value="0">
+                        <button type="submit" class="btn btn-secondary btn-sm">Lamp OFF</button>
+                      </form>
+                      <a href="{{ url_for('admin_pole_qr', pole_code=pole.pole_code, download=1) }}" class="btn btn-secondary btn-sm">Download QR</a>
+                    </div>
+                    <form action="{{ url_for('admin_edit_pole', pole_id=pole.id) }}" method="POST" class="stack-form">
+                      <input type="text" name="pole_code" value="{{ pole.pole_code }}" required maxlength="50" aria-label="Pole code">
+                      <input type="text" name="location" value="{{ pole.location }}" required maxlength="255" aria-label="Location">
+                      <div class="form-row">
+                        <input type="text" name="latitude" value="{{ pole.latitude if pole.latitude is not none else '' }}" placeholder="Lat">
+                        <input type="text" name="longitude" value="{{ pole.longitude if pole.longitude is not none else '' }}" placeholder="Lng">
+                      </div>
+                      <select name="status" aria-label="Status">
+                        {% for st in pole_statuses %}
+                          <option value="{{ st }}" {% if pole.status == st %}selected{% endif %}>{{ st }}</option>
+                        {% endfor %}
+                      </select>
+                      <button type="submit" class="btn btn-sm">Save</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="6" class="hint">No poles registered yet.</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

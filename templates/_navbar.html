@@ -2,12 +2,19 @@
   <div class="nav-inner">
     <a href="{{ url_for('home') }}" class="nav-brand">Smart Public Infrastructure</a>
     <div class="nav-links">
-      <a href="{{ url_for('home') }}" class="nav-link {% if request.endpoint in ('home', 'submit_complaint') %}active{% endif %}">Home</a>
+      <a href="{{ url_for('home') }}" class="nav-link {% if request.endpoint == 'home' %}active{% endif %}">Home</a>
+      <a href="{{ url_for('citizen_form') }}" class="nav-link {% if request.endpoint in ('citizen_form', 'submit_complaint') %}active{% endif %}">Citizen</a>
       <a href="{{ url_for('track_complaints') }}" class="nav-link {% if request.endpoint == 'track_complaints' %}active{% endif %}">Track</a>
-      <a href="{{ url_for('admin_dashboard') }}" class="nav-link {% if request.endpoint in ('admin_dashboard', 'admin_login') %}active{% endif %}">Admin</a>
+      <a href="{{ url_for('admin_dashboard') }}" class="nav-link {% if request.endpoint in ('admin_dashboard', 'admin_login', 'admin_complaint_detail') %}active{% endif %}">Admin</a>
+      <a href="{{ url_for('technician_home') }}" class="nav-link {% if request.endpoint in ('technician_home', 'technician_login', 'tech_task_detail') %}active{% endif %}">Technician</a>
       {% if session.get('admin_id') %}
+        <a href="{{ url_for('admin_map') }}" class="nav-link {% if request.endpoint == 'admin_map' %}active{% endif %}">Map</a>
+        <a href="{{ url_for('admin_poles') }}" class="nav-link {% if request.endpoint == 'admin_poles' %}active{% endif %}">Poles</a>
         <a href="{{ url_for('admin_scan') }}" class="nav-link {% if request.endpoint == 'admin_scan' %}active{% endif %}">AI Scan</a>
         <a href="{{ url_for('admin_logout') }}" class="nav-link">Logout</a>
+      {% elif session.get('role') == 'technician' and session.get('technician_id') %}
+        <a href="{{ url_for('technician_map') }}" class="nav-link {% if request.endpoint == 'technician_map' %}active{% endif %}">My Map</a>
+        <a href="{{ url_for('technician_logout') }}" class="nav-link">Logout</a>
       {% endif %}
     </div>
   </div>

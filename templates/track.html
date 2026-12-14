@@ -12,7 +12,7 @@
   <main class="container">
     <header class="header">
       <h1>Track Your Complaint</h1>
-      <p class="subtitle">Enter your complaint ID or phone number to check the latest status.</p>
+      <p class="subtitle">Enter your complaint ID or phone number to see live status, photos, and repair timeline.</p>
     </header>
 
     <section class="card">
@@ -32,55 +32,112 @@
       </form>
 
       {% if searched %}
-        {% if complaints %}
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Category</th>
-                  <th>Description</th>
-                  <th>Photo</th>
-                  <th>Status</th>
-                  <th>Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for item in complaints %}
+        <p id="track-sync-status" class="hint" style="margin: 12px 0 0;">Auto-refreshing every 10s</p>
+        <div id="track-results" data-query="{{ query }}">
+          {% if complaints %}
+            <div class="table-wrap">
+              <table class="data-table mobile-cards">
+                <thead>
                   <tr>
-                    <td>#{{ item.id }}</td>
-                    <td>{{ item.category|capitalize }}</td>
-                    <td>
-                      {{ item.description }}
-                      {% if item.location %}
-                        <br><span class="hint">{{ item.location }}</span>
-                      {% endif %}
-                    </td>
-                    <td>
-                      {% if item.image_url %}
-                        <a href="{{ item.image_url }}" target="_blank">
-                          <img src="{{ item.image_url }}" alt="Complaint photo" class="thumb">
-                        </a>
-                      {% else %}
-                        <span class="hint">No photo</span>
-                      {% endif %}
-                    </td>
-                    <td>
-                      <span class="status-pill status-{{ item.status|replace(' ', '-') }}">
-                        {{ item.status }}
-                      </span>
-                    </td>
-                    <td>{{ item.created_at }}</td>
+                    <th>ID</th>
+                    <th>Category</th>
+                    <th>Details</th>
+                    <th>Photos</th>
+                    <th>Status &amp; Timeline</th>
+                    <th>Date</th>
                   </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% else %}
-          <p class="subtitle" style="margin-top: 16px;">No complaints found matching "{{ query }}".</p>
-        {% endif %}
+                </thead>
+                <tbody>
+                  {% for item in complaints %}
+                    <tr>
+                      <td data-label="ID">#{{ item.id }}</td>
+                      <td data-label="Category">
+                        <strong>{{ item.category|capitalize }}</strong>
+                        {% if item.fault_type %}
+                          <br><span class="hint">{{ item.fault_type }}</span>
+                        {% endif %}
+                        {% if item.pole_code %}
+                          <br><span class="hint">Pole: {{ item.pole_code }}</span>
+                        {% endif %}
+                      </td>
+                      <td data-label="Details">
+                        {{ item.description }}
+                        {% if item.location %}
+                          <br><span class="hint">{{ item.location }}</span>
+                        {% endif %}
+                        {% if item.technician_name %}
+                          <br><span class="hint">Technician: <strong>{{ item.technician_name }}</strong></span>
+                        {% endif %}
+                        {% if item.tech_note %}
+                          <br><span class="hint">Remark: {{ item.tech_note }}</span>
+                        {% endif %}
+                      </td>
+                      <td data-label="Photos">
+                        <div class="photo-pair">
+                          {% if item.image_url %}
+                            <div class="photo-slot">
+                              <span class="hint">Before</span>
+                              <a href="{{ item.image_url }}" target="_blank">
+                                <img src="{{ item.image_url }}" alt="Before repair photo" class="thumb">
+                              </a>
+                            </div>
+                          {% endif %}
+                          {% if item.repair_image_url %}
+                            <div class="photo-slot">
+                              <span class="hint">After</span>
+                              <a href="{{ item.repair_image_url }}" target="_blank">
+                                <img src="{{ item.repair_image_url }}" alt="After repair photo" class="thumb">
+                              </a>
+                            </div>
+                          {% endif %}
+                          {% if not item.image_url and not item.repair_image_url %}
+                            <span class="hint">No photo</span>
+                          {% endif %}
+                        </div>
+                      </td>
+                      <td data-label="Status &amp; Timeline">
+                        <span class="status-pill status-{{ item.status|replace(' ', '-') }}">
+                          {{ item.status }}
+                        </span>
+                        {% if item.status == 'Verified' %}
+                          <div class="alert alert-success" style="margin: 8px 0 0; padding: 8px 10px; font-size: 0.86rem;" role="status">
+                            <strong>Fixed and verified</strong> &mdash; your reported issue has been resolved and closed.
+                          </div>
+                        {% endif %}
+                        {% if item.repaired_at %}
+                          <div class="hint">Repaired: {{ item.repaired_at }}</div>
+                        {% endif %}
+                        {% if item.verified_at %}
+                          <div class="hint">Verified: {{ item.verified_at }}</div>
+                        {% endif %}
+                        {% if item.history %}
+                          <ul class="timeline">
+                            {% for ev in item.history %}
+                              <li class="timeline-item">
+                                <strong>{{ ev.new_status }}</strong>
+                                {% if ev.old_status %}
+                                  <span class="hint">(from {{ ev.old_status }})</span>
+                                {% endif %}
+                                <div class="hint">by {{ ev.changed_by_role }} &bull; {{ ev.changed_at }}</div>
+                              </li>
+                            {% endfor %}
+                          </ul>
+                        {% endif %}
+                      </td>
+                      <td data-label="Date">{{ item.created_at }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="subtitle" style="margin-top: 16px;">No complaints found matching "{{ query }}".</p>
+          {% endif %}
+        </div>
       {% endif %}
     </section>
   </main>
+
+  <script src="{{ url_for('static', filename='js/track.js') }}"></script>
 </body>
 </html>

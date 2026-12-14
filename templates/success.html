@@ -19,15 +19,24 @@
         Your complaint has been registered successfully.
       </div>
 
-      <p>Save your complaint ID to track future updates:</p>
-      <div class="ticket-badge">Complaint ID: #{{ complaint_id }}</div>
+      <div class="ticket-hero">
+        <div class="ticket-hero-label">Your Complaint ID</div>
+        <div class="ticket-hero-id">#{{ complaint_id }}</div>
+        <div class="hint">Save this number or bookmark the tracking page for live updates.</div>
+      </div>
 
       <ul class="meta-list">
         <li><strong>Category:</strong> {{ category|capitalize }}</li>
-        <li><strong>Status:</strong> {{ status }}</li>
+        <li>
+          <strong>Status:</strong>
+          <span class="status-pill status-{{ status|replace(' ', '-') }}">{{ status }}</span>
+        </li>
       </ul>
 
-      <a href="{{ url_for('home') }}" class="btn">Submit Another Complaint</a>
+      <div class="portal-actions">
+        <a href="{{ url_for('track_complaints', q=complaint_id) }}" class="btn">Track this complaint</a>
+        <a href="{{ url_for('citizen_form') }}" class="btn btn-secondary">Submit Another Complaint</a>
+      </div>
     </section>
   </main>
 </body>

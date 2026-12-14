@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Printable Pole QR Sheet - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="no-print">
+    {% include "_navbar.html" %}
+  </div>
+
+  <main class="container">
+    <header class="header section-header no-print">
+      <div>
+        <h1>Printable Pole QR Codes</h1>
+        <p class="subtitle">Stick each QR code on its streetlight pole so citizens can scan and report faults quickly.</p>
+      </div>
+      <div class="portal-actions">
+        <button type="button" onclick="window.print()" class="btn btn-sm">Print Sheet</button>
+        <a href="{{ url_for('admin_poles') }}" class="btn btn-secondary btn-sm">Back to Poles</a>
+      </div>
+    </header>
+
+    {% if error %}
+      <div class="alert alert-error no-print" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {% if poles %}
+      <section class="qr-grid" aria-label="Printable QR codes">
+        {% for pole in poles %}
+          <div class="qr-card">
+            <img src="{{ url_for('admin_pole_qr', pole_code=pole.pole_code) }}" alt="QR code for {{ pole.pole_code }}" class="qr-img">
+            <div class="qr-code-label">{{ pole.pole_code }}</div>
+            <div class="hint">{{ pole.location }}</div>
+            <div class="hint" style="font-size: 0.75rem; word-break: break-all;">Scan to report &bull; {{ pole.report_url }}</div>
+            <div class="no-print" style="margin-top: 8px;">
+              <a href="{{ url_for('admin_pole_qr', pole_code=pole.pole_code, download=1) }}" class="btn btn-secondary btn-sm">Download QR</a>
+            </div>
+          </div>
+        {% endfor %}
+      </section>
+    {% else %}
+      <p class="hint">No poles registered yet.</p>
+    {% endif %}
+  </main>
+</body>
+</html>

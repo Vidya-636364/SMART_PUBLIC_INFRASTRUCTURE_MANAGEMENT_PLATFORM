@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task #{{ task.id }} - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% include "_navbar.html" %}
+
+  <main class="container">
+    <header class="header section-header">
+      <div>
+        <h1>Task #{{ task.id }}</h1>
+        <p class="subtitle">
+          <span class="status-pill status-{{ task.status|replace(' ', '-') }}">{{ task.status }}</span>
+          &bull; Source: {{ task.source }} &bull; Created: {{ task.created_at }}
+        </p>
+      </div>
+      <a href="{{ url_for('technician_home') }}" class="btn btn-secondary btn-sm">Back to Tasks</a>
+    </header>
+
+    {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <section class="card" style="margin-bottom: 20px;">
+      <h2 style="margin-top: 0; font-size: 1.15rem;">Task Details</h2>
+      <ul class="meta-list" style="margin-bottom: 12px;">
+        <li><strong>Category:</strong> {{ task.category|capitalize }} {% if task.fault_type %}({{ task.fault_type }}){% endif %}</li>
+        <li><strong>Description:</strong> {{ task.description }}</li>
+        <li>
+          <strong>Location:</strong> {{ task.location or '-' }}
+          {% if task.pole_code %}(Pole: {{ task.pole_code }}){% endif %}
+          {% if task.latitude is not none and task.longitude is not none %}
+            &bull; <a href="https://www.google.com/maps?q={{ task.latitude }},{{ task.longitude }}" target="_blank">Open Map</a>
+          {% endif %}
+        </li>
+        {% if task.category == 'pothole' %}
+          <li>
+            <strong>AI Detection:</strong>
+            {% if task.detected %}
+              <span class="status-pill status-Verified">Pothole verified</span>
+              {% if task.confidence is not none %}
+                (Confidence: {{ (task.confidence * 100)|round(1) }}%)
+              {% endif %}
+            {% else %}
+              <span class="status-pill status-Detected">Needs manual review</span>
+              {% if task.confidence is not none %}
+                (Confidence: {{ (task.confidence * 100)|round(1) }}%)
+              {% endif %}
+            {% endif %}
+          </li>
+        {% endif %}
+        {% if task.repaired_at %}
+          <li><strong>Repaired At:</strong> {{ task.repaired_at }}</li>
+        {% endif %}
+        {% if task.verified_at %}
+          <li><strong>Verified At:</strong> {{ task.verified_at }}</li>
+        {% endif %}
+        {% if task.tech_note %}
+          <li><strong>Your Remark:</strong> {{ task.tech_note }}</li>
+        {% endif %}
+      </ul>
+
+      <div class="form-row">
+        <div>
+          <p><strong>Before (Annotated Detection / Reported Photo)</strong></p>
+          {% if task.image_url %}
+            <a href="{{ task.image_url }}" target="_blank">
+              <img src="{{ task.image_url }}" alt="Complaint photo" style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border);">
+            </a>
+          {% else %}
+            <p class="hint">No photo uploaded.</p>
+          {% endif %}
+        </div>
+        <div>
+          <p><strong>After-Repair Photo</strong></p>
+          {% if task.repair_image_url %}
+            <a href="{{ task.repair_image_url }}" target="_blank">
+              <img src="{{ task.repair_image_url }}" alt="After repair photo" style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border);">
+            </a>
+          {% else %}
+            <p class="hint">No after-repair photo uploaded yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top: 0; font-size: 1.15rem;">Status Timeline</h2>
+      {% if task.history %}
+        <ul class="timeline">
+          {% for ev in task.history %}
+            <li class="timeline-item">
+              <strong>{{ ev.new_status }}</strong>
+              {% if ev.old_status %}
+                <span class="hint">(from {{ ev.old_status }})</span>
+              {% endif %}
+              <div class="hint">Changed by {{ ev.changed_by_role }} &bull; {{ ev.changed_at }}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="hint">No history recorded yet.</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

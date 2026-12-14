@@ -10,9 +10,23 @@
   {% include "_navbar.html" %}
 
   <main class="container">
-    <header class="header">
-      <h1>Admin Dashboard</h1>
-      <p class="subtitle">Signed in as <strong>{{ session.get('admin_username', 'admin') }}</strong></p>
+    <header class="header section-header">
+      <div>
+        <h1>Admin Dashboard</h1>
+        <p class="subtitle">
+          Signed in as <strong>{{ session.get('admin_username', 'admin') }}</strong> &bull;
+          {% if strict_validation %}
+            <span class="status-pill status-Verified">Strict AI Validation: ON</span>
+          {% else %}
+            <span class="status-pill status-Assigned">Manual Review Mode (STRICT_VALIDATION=false)</span>
+          {% endif %}
+        </p>
+      </div>
+      <div class="portal-actions">
+        <a href="{{ url_for('admin_map') }}" class="btn btn-sm">Live Map &amp; Analytics</a>
+        <a href="{{ url_for('admin_poles') }}" class="btn btn-secondary btn-sm">Manage Poles</a>
+        <a href="{{ url_for('admin_scan') }}" class="btn btn-secondary btn-sm">AI Road Scan</a>
+      </div>
     </header>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -29,21 +43,52 @@
     <section class="stats-grid" aria-label="Complaint summary">
       <div class="stat-card">
         <div class="stat-value">{{ summary.total }}</div>
-        <div class="stat-label">Total Complaints</div>
+        <div class="stat-label">Total</div>
       </div>
       <div class="stat-card">
-        <div class="stat-value">{{ summary.pending_count }}</div>
-        <div class="stat-label">Pending</div>
+        <div class="stat-value">{{ summary.detected_count }}</div>
+        <div class="stat-label">Detected</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ summary.assigned_count }}</div>
+        <div class="stat-label">Assigned</div>
       </div>
       <div class="stat-card">
         <div class="stat-value">{{ summary.in_progress_count }}</div>
         <div class="stat-label">In Progress</div>
       </div>
       <div class="stat-card">
-        <div class="stat-value">{{ summary.resolved_count }}</div>
-        <div class="stat-label">Resolved</div>
+        <div class="stat-value">{{ summary.repaired_count }}</div>
+        <div class="stat-label">Repaired</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ summary.verified_count }}</div>
+        <div class="stat-label">Verified</div>
       </div>
     </section>
+
+    <!-- Verification Failure Alerts -->
+    {% if admin_alerts %}
+      <section class="card" style="margin-bottom: 20px; border-color: #fecdca;" aria-label="Verification alerts">
+        <div class="section-header">
+          <div>
+            <h2 style="margin: 0 0 4px; font-size: 1.15rem; color: var(--error);">Verification Alerts ({{ admin_alerts|length }})</h2>
+            <p class="subtitle">Tickets reopened automatically after repair verification failed.</p>
+          </div>
+          <form action="{{ url_for('admin_mark_alerts_read') }}" method="POST">
+            <button type="submit" class="btn btn-secondary btn-sm">Mark alerts read</button>
+          </form>
+        </div>
+        <div class="notif-list">
+          {% for a in admin_alerts %}
+            <div class="notif-item" style="background: var(--error-bg); border-color: #fecdca;">
+              <div class="notif-msg">{{ a.message }}</div>
+              <div class="hint">{{ a.created_at }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
 
     <!-- Streetlight Status Panel -->
     <section class="card" style="margin-bottom: 20px;" aria-label="Streetlight status">
@@ -71,9 +116,9 @@
           <label for="filter-status">Status</label>
           <select id="filter-status" name="status">
             <option value="">All statuses</option>
-            <option value="Pending" {% if filters.status == 'Pending' %}selected{% endif %}>Pending</option>
-            <option value="In Progress" {% if filters.status == 'In Progress' %}selected{% endif %}>In Progress</option>
-            <option value="Resolved" {% if filters.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+            {% for st in statuses %}
+              <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
           </select>
         </div>
 
@@ -103,20 +148,23 @@
           <thead>
             <tr>
               <th>ID</th>
-              <th>Image</th>
-              <th>Category</th>
+              <th>Photos</th>
+              <th>Issue</th>
               <th>Location</th>
               <th>Source</th>
-              <th>Status</th>
-              <th>Date</th>
-              <th>Update Status</th>
+              <th>Status &amp; Timeline</th>
+              <th>Assign Technician</th>
+              <th>Verify</th>
             </tr>
           </thead>
           <tbody>
             {% if complaints %}
               {% for item in complaints %}
                 <tr>
-                  <td>#{{ item.id }}</td>
+                  <td>
+                    <a href="{{ url_for('admin_complaint_detail', complaint_id=item.id) }}">#{{ item.id }}</a>
+                    <br><span class="hint">{{ item.created_at }}</span>
+                  </td>
                   <td>
                     {% if item.image_url %}
                       <a href="{{ item.image_url }}" target="_blank">
@@ -125,15 +173,26 @@
                     {% else %}
                       <span class="hint">No photo</span>
                     {% endif %}
+                    {% if item.repair_image_url %}
+                      <div style="margin-top:6px;">
+                        <span class="hint">Repaired:</span>
+                        <a href="{{ item.repair_image_url }}" target="_blank">
+                          <img src="{{ item.repair_image_url }}" alt="After repair photo" class="thumb">
+                        </a>
+                      </div>
+                    {% endif %}
                   </td>
                   <td>
                     <strong>{{ item.category|capitalize }}</strong>
+                    {% if item.fault_type %}
+                      <span class="hint">({{ item.fault_type }})</span>
+                    {% endif %}
                     {% if item.category == 'pothole' %}
                       <br>
                       {% if item.detected %}
-                        <span class="status-pill status-Resolved">Pothole verified{% if item.confidence is not none %} ({{ (item.confidence * 100)|round(0)|int }}%){% endif %}</span>
+                        <span class="status-pill status-Verified">Pothole verified{% if item.confidence is not none %} ({{ (item.confidence * 100)|round(0)|int }}%){% endif %}</span>
                       {% else %}
-                        <span class="status-pill status-Pending">Needs manual review</span>
+                        <span class="status-pill status-Detected">Needs manual review</span>
                       {% endif %}
                     {% endif %}
                     {% if item.description %}
@@ -142,6 +201,9 @@
                   </td>
                   <td>
                     {{ item.location or '-' }}
+                    {% if item.pole_code %}
+                      <br><span class="hint">Pole: {{ item.pole_code }}</span>
+                    {% endif %}
                     {% if item.name %}
                       <br><span class="hint">{{ item.name }} ({{ item.phone or '-' }})</span>
                     {% endif %}
@@ -151,23 +213,109 @@
                     <span class="status-pill status-{{ item.status|replace(' ', '-') }}">
                       {{ item.status }}
                     </span>
+                    {% if item.repaired_at %}
+                      <br><span class="hint">Repaired: {{ item.repaired_at }}</span>
+                    {% endif %}
+                    {% if item.verified_at %}
+                      <br><span class="hint">Verified: {{ item.verified_at }}</span>
+                    {% endif %}
+                    {% if item.tech_note %}
+                      <br><span class="hint">Remark: {{ item.tech_note }}</span>
+                    {% endif %}
+                    {% if item.history %}
+                      <details style="margin-top: 6px;">
+                        <summary class="hint" style="cursor: pointer;">Timeline ({{ item.history|length }})</summary>
+                        <ul class="timeline">
+                          {% for ev in item.history %}
+                            <li class="timeline-item">
+                              <strong>{{ ev.new_status }}</strong>
+                              {% if ev.old_status %}
+                                <span class="hint">(from {{ ev.old_status }})</span>
+                              {% endif %}
+                              <div class="hint">by {{ ev.changed_by_role }} &bull; {{ ev.changed_at }}</div>
+                            </li>
+                          {% endfor %}
+                        </ul>
+                      </details>
+                    {% endif %}
                   </td>
-                  <td>{{ item.created_at }}</td>
                   <td>
-                    <form action="{{ url_for('admin_update_status', complaint_id=item.id, category=filters.category, status=filters.status, source=filters.source) }}" method="POST" class="inline-form">
-                      <select name="status" aria-label="Status for complaint {{ item.id }}">
-                        <option value="Pending" {% if item.status == 'Pending' %}selected{% endif %}>Pending</option>
-                        <option value="In Progress" {% if item.status == 'In Progress' %}selected{% endif %}>In Progress</option>
-                        <option value="Resolved" {% if item.status == 'Resolved' %}selected{% endif %}>Resolved</option>
-                      </select>
-                      <button type="submit" class="btn btn-sm">Update</button>
-                    </form>
+                    {% if item.assigned_technician_name %}
+                      <strong>{{ item.assigned_technician_name }}</strong>
+                    {% else %}
+                      <span class="hint">Unassigned</span>
+                    {% endif %}
+                    {% if item.status in ('Detected', 'Assigned', 'In Progress') and technicians %}
+                      <form action="{{ url_for('admin_assign_task', complaint_id=item.id, category=filters.category, status=filters.status, source=filters.source) }}" method="POST" class="stack-form" style="margin-top: 6px;">
+                        <select name="technician_id" aria-label="Assign technician for complaint {{ item.id }}" required>
+                          <option value="">-- Select tech --</option>
+                          {% for t in technicians %}
+                            <option value="{{ t.id }}" {% if item.assigned_to == t.id %}selected{% endif %}>{{ t.name }}</option>
+                          {% endfor %}
+                        </select>
+                        <input type="text" name="message" placeholder="Message (optional)" maxlength="255">
+                        <button type="submit" class="btn btn-sm">Assign</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if item.status == 'Repaired' %}
+                      <form action="{{ url_for('admin_update_status', complaint_id=item.id, category=filters.category, status=filters.status, source=filters.source) }}" method="POST">
+                        <input type="hidden" name="status" value="Verified">
+                        <button type="submit" class="btn btn-sm">Verify Repair</button>
+                      </form>
+                    {% elif item.status == 'In Progress' %}
+                      <form action="{{ url_for('admin_update_status', complaint_id=item.id, category=filters.category, status=filters.status, source=filters.source) }}" method="POST">
+                        <input type="hidden" name="status" value="Verified">
+                        <input type="hidden" name="manual_override" value="1">
+                        <button type="submit" class="btn btn-secondary btn-sm">Manual Verify</button>
+                      </form>
+                    {% elif item.status == 'Verified' %}
+                      <span class="hint">Verified</span>
+                    {% else %}
+                      <span class="hint">Awaiting repair</span>
+                    {% endif %}
                   </td>
                 </tr>
               {% endfor %}
             {% else %}
               <tr>
                 <td colspan="8" class="hint">No complaints found for the selected filters.</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Rejected Pothole Reports -->
+    <section class="card" style="margin-top: 20px;" aria-label="Rejected pothole reports">
+      <h2 style="margin: 0 0 4px; font-size: 1.15rem;">Rejected Pothole Reports</h2>
+      <p class="subtitle">Citizen pothole submissions rejected by YOLOv8 validation.</p>
+
+      <div class="table-wrap" style="margin-top: 10px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Phone</th>
+              <th>Reason</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if rejected_reports %}
+              {% for rej in rejected_reports %}
+                <tr>
+                  <td>#{{ rej.id }}</td>
+                  <td>{{ rej.phone or '-' }}</td>
+                  <td>{{ rej.reason }}</td>
+                  <td>{{ rej.created_at }}</td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="4" class="hint">No rejected pothole attempts logged.</td>
               </tr>
             {% endif %}
           </tbody>

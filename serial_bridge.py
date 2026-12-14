@@ -14,9 +14,14 @@ Usage:
 """
 
 import argparse
+import os
 import time
+
+from dotenv import load_dotenv
 import requests
 import serial
+
+load_dotenv()
 
 DEFAULT_PORT = "COM3"
 DEFAULT_BAUD = 9600
@@ -48,14 +53,19 @@ def parse_serial_line(line):
 
 
 def post_reading(api_url, light_id, ldr_value, status):
-    """Send reading JSON to Flask /api/sensor and print the result."""
+    """Send reading JSON to Flask /api/sensor with X-Device-Token and print the result."""
+    token = (os.getenv("DEVICE_TOKEN") or "").strip()
+    if not token:
+        print("[Error] DEVICE_TOKEN is not set in .env. Refusing unauthenticated sensor POST.")
+        return None
     payload = {
         "light_id": light_id,
         "ldr_value": ldr_value,
         "status": status,
     }
+    headers = {"X-Device-Token": token}
     try:
-        resp = requests.post(api_url, json=payload, timeout=5)
+        resp = requests.post(api_url, json=payload, headers=headers, timeout=5)
         print(f"Sent {payload} -> HTTP {resp.status_code}: {resp.text.strip()}")
         return resp.status_code
     except requests.RequestException as err:

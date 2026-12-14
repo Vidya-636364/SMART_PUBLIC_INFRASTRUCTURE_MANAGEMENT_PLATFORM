@@ -37,14 +37,14 @@ def get_model():
     return _model
 
 
-def detect_pothole(image_path):
+def detect_pothole(image_path, conf_threshold=CONFIDENCE_THRESHOLD):
     """Run YOLOv8 inference on image_path and save an annotated image.
 
     Returns:
         tuple[bool, float, str]: (found, confidence, annotated_path)
     """
     model = get_model()
-    results = model.predict(source=image_path, conf=CONFIDENCE_THRESHOLD, verbose=False)
+    results = model.predict(source=image_path, conf=float(conf_threshold), verbose=False)
     result = results[0]
 
     # Match detections whose class name contains 'pothole'

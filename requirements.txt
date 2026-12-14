@@ -4,6 +4,7 @@ certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3
 click==8.5.1
+colorama==0.4.6
 contourpy==1.4.0
 cryptography==51.0.1
 cycler==0.12.1
@@ -27,6 +28,7 @@ numpy==2.5.5
 nvidia-ml-py==13.620.70
 opencv-python==5.1.0.95
 packaging==26.4
+paho-mqtt==2.2.0
 pillow==13.0.0
 polars==2.2.0
 polars-runtime-32==2.2.0
@@ -36,6 +38,7 @@ pyparsing==3.3.3
 pyserial==3.5
 python-dateutil==4.0.0
 python-dotenv==1.2.4
+qrcode==8.2
 requests==2.34.2
 setuptools==84.2.1
 sympy==1.14.0

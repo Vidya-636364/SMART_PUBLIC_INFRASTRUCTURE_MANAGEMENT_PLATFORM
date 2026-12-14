@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Map &amp; Analytics - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+  {% include "_navbar.html" %}
+
+  <main class="container">
+    <header class="header section-header">
+      <div>
+        <h1>Infrastructure Map &amp; Analytics</h1>
+        <p class="subtitle">Live pole &amp; pothole map (auto-refreshes every 5 seconds) and repair analytics.</p>
+      </div>
+      <div class="portal-actions">
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+        <a href="{{ url_for('admin_poles') }}" class="btn btn-secondary btn-sm">Manage Poles</a>
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <section class="stats-grid" aria-label="Map summary">
+      <div class="stat-card">
+        <div class="stat-value" id="stat-total-poles">-</div>
+        <div class="stat-label">Total Poles</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-faulty-poles">-</div>
+        <div class="stat-label">Faulty Poles</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-offline-poles">-</div>
+        <div class="stat-label">Offline Poles</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-open-tickets">-</div>
+        <div class="stat-label">Open Tickets</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-avg-repair">-</div>
+        <div class="stat-label">Avg Repair Time (Assigned &rarr; Verified)</div>
+      </div>
+    </section>
+
+    <!-- Leaflet Map -->
+    <section class="card" style="margin-bottom: 20px;">
+      <div class="section-header" style="margin-bottom: 10px;">
+        <h2 style="margin: 0; font-size: 1.15rem;">Live Infrastructure Map</h2>
+        <div class="map-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:#198754;"></span> Pole OK</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#dc3545;"></span> Pole Faulty</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#6c757d;"></span> Pole Offline</span>
+          <span class="legend-item"><span class="legend-pin">P</span> Pothole Ticket</span>
+        </div>
+      </div>
+      <div id="admin-map" class="map-box"></div>
+      <p id="map-status" class="hint" style="margin: 8px 0 0;">Loading live markers...</p>
+    </section>
+
+    <!-- Chart.js Analytics -->
+    <section class="charts-grid" aria-label="Analytics charts">
+      <div class="card">
+        <h2 style="margin-top: 0; font-size: 1.05rem;">Tickets by Type &amp; Status</h2>
+        <canvas id="chart-type-status" height="220"></canvas>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top: 0; font-size: 1.05rem;">Fault &amp; Ticket History Over Time</h2>
+        <canvas id="chart-fault-history" height="220"></canvas>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top: 0; font-size: 1.05rem;">Technician Workload (Open vs. Completed)</h2>
+        <canvas id="chart-tech-workload" height="220"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/admin_map.js') }}"></script>
+</body>
+</html>

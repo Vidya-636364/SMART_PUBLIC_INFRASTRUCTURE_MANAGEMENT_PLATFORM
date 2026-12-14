@@ -1,130 +1,202 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Technician Portal</title>
-<style>
-  body { font-family: Arial, sans-serif; margin: 24px; background: #f5f5f5; color: #222; }
-  h2 { margin: 0 0 6px; }
-  a { color: #2874a6; }
-  .box { background: #fff; padding: 20px; margin-top: 20px; border-radius: 8px; overflow-x: auto; }
-  .box h3 { margin-top: 0; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { padding: 10px; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
-  th { background: #eee; white-space: nowrap; }
-  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e3e8ed; }
-  .Assigned, .In-Progress, .Medium { background: #fdecd0; color: #8a5300; }
-  .High { background: #fbe3e1; color: #b3261e; }
-  .Repaired { background: #d9ecf3; color: #0b5d7a; }
-  button { cursor: pointer; border: 0; border-radius: 5px; background: #2874a6; color: #fff; padding: 6px 10px; }
-  button.secondary { background: #5b6875; }
-  #msg { min-height: 1.4em; margin-top: 12px; }
-  #msg.error { color: #b3261e; }
-  #msg.success { color: #1f7a4d; }
-  .thumb { height: 40px; border-radius: 4px; margin-right: 4px; }
-  .note { padding: 8px 10px; border-bottom: 1px solid #eee; font-size: 14px; }
-  .note.unread { background: #eef6fb; font-weight: 600; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Technician Dashboard - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
+  {% include "_navbar.html" %}
 
-<h2 id="title">Technician Portal</h2>
-<a href="/tech/logout">Log out</a> |
-<a href="/">Citizen portal</a> |
-<a href="/admin">Admin dashboard</a>
+  <main class="container">
+    <header class="header section-header">
+      <div>
+        <h1>Welcome, {{ session.get('technician_name', 'Technician') }}</h1>
+        <p class="subtitle">Technician Dashboard ({{ session.get('technician_username', '') }})</p>
+      </div>
+      <a href="{{ url_for('technician_map') }}" class="btn btn-sm">View Tasks Map</a>
+    </header>
 
-<p id="msg" role="status"></p>
+    {% with messages_flash = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages_flash %}
+        <div class="alert {{ 'alert-error' if cat == 'error' else 'alert-success' }}" role="status">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
 
-<div class="box">
-  <h3>Assigned Tasks</h3>
-  <table>
-    <thead><tr><th>#</th><th>Issue</th><th>Where</th><th>Priority</th><th>Status</th><th>Photo</th><th>Action</th></tr></thead>
-    <tbody id="tasks"><tr><td colspan="7">Loading...</td></tr></tbody>
-  </table>
-</div>
+    {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
 
-<div class="box">
-  <h3>Notifications <button class="secondary" onclick="markRead()" style="margin-left:8px">Mark all read</button></h3>
-  <div id="notes">Loading...</div>
-</div>
+    <!-- Summary Cards -->
+    <section class="stats-grid" aria-label="Technician summary">
+      <div class="stat-card">
+        <div class="stat-value">{{ summary.total }}</div>
+        <div class="stat-label">Total Assigned</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ summary.assigned }}</div>
+        <div class="stat-label">Assigned</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ summary.in_progress }}</div>
+        <div class="stat-label">In Progress</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ summary.repaired }}</div>
+        <div class="stat-label">Repaired</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ summary.unread }}</div>
+        <div class="stat-label">Unread Messages</div>
+      </div>
+    </section>
 
-<script>
-const $ = (id) => document.getElementById(id);
+    <!-- Notification Messages -->
+    <section class="card" style="margin-bottom: 20px;" aria-label="Messages from admin">
+      <div class="section-header">
+        <div>
+          <h2 style="margin: 0 0 4px; font-size: 1.15rem;">Messages &amp; Task Alerts</h2>
+          <p class="subtitle">Notifications sent when admin assigns a complaint to you.</p>
+        </div>
+        {% if messages %}
+          <form action="{{ url_for('tech_mark_messages_read') }}" method="POST">
+            <button type="submit" class="btn btn-secondary btn-sm">Mark all read</button>
+          </form>
+        {% endif %}
+      </div>
 
-function esc(v) {
-  if (v === null || v === undefined || v === "") return "-";
-  return String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-function cls(v) { return String(v || "").replace(/\s+/g, "-"); }
-function say(text, kind) { const m = $("msg"); m.textContent = text; m.className = kind || ""; }
+      {% if messages %}
+        <div class="notif-list">
+          {% for m in messages %}
+            <div class="notif-item {{ '' if m.is_read else 'notif-unread' }}">
+              <div class="notif-msg">
+                {% if not m.is_read %}
+                  <span class="status-pill status-Assigned" style="margin-right: 6px;">New</span>
+                {% endif %}
+                {{ m.message }}
+              </div>
+              <div class="hint">Complaint #{{ m.complaint_id }} &bull; {{ m.created_at }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="hint" style="margin: 12px 0 0;">No messages yet.</p>
+      {% endif %}
+    </section>
 
-async function api(path, options) {
-  const res = await fetch(path, options);
-  if (res.status === 401) { window.location = "/tech/login"; throw new Error("Login required"); }
-  let body = {};
-  try { body = await res.json(); } catch (e) {}
-  if (!res.ok) throw new Error(body.error || res.statusText);
-  return body;
-}
+    <!-- Assigned Complaints Table -->
+    <section class="card">
+      <h2 style="margin-top: 0; font-size: 1.15rem;">My Assigned Tasks</h2>
 
-function actionBtn(t) {
-  if (t.status === "Assigned") {
-    return `<button onclick="updateTask(${t.id}, 'In Progress')">Start Work</button>`;
-  }
-  if (t.status === "In Progress") {
-    return `<button onclick="updateTask(${t.id}, 'Repaired')">Mark Repaired</button>`;
-  }
-  return esc(t.status);
-}
-
-async function loadMyTasks() {
-  const data = await api("/api/my/tasks");
-  $("title").textContent = `Technician Portal - ${data.name}`;
-
-  $("tasks").innerHTML = data.tasks.length ? data.tasks.map(t => `
-    <tr>
-      <td>${t.id}</td>
-      <td>${esc(t.fault_type)}<br><small>${esc(t.description)}</small></td>
-      <td>${esc(t.pole_name || (t.lat != null ? t.lat + ", " + t.lng : null))}</td>
-      <td><span class="pill ${cls(t.priority)}">${esc(t.priority)}</span></td>
-      <td><span class="pill ${cls(t.status)}">${esc(t.status)}</span></td>
-      <td>${(t.photos || []).map(p => `<a href="/static/uploads/${encodeURIComponent(p)}" target="_blank"><img class="thumb" src="/static/uploads/${encodeURIComponent(p)}" alt="photo"></a>`).join("") || "-"}</td>
-      <td>${actionBtn(t)}</td>
-    </tr>`).join("") : `<tr><td colspan="7">No open tasks assigned to you.</td></tr>`;
-
-  $("notes").innerHTML = data.messages.length ? data.messages.map(m => `
-    <div class="note ${m.is_read ? "" : "unread"}">
-      <div>${esc(m.message)}</div>
-      <small>${esc(m.created_at)}</small>
-    </div>`).join("") : `<p>No notifications yet.</p>`;
-}
-
-async function updateTask(id, status) {
-  try {
-    await api("/api/my/tickets/" + id, {
-      method: "PATCH",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({status})
-    });
-    say(`Task #${id} updated to ${status}.`, "success");
-    loadMyTasks();
-  } catch (e) {
-    say(e.message, "error");
-  }
-}
-
-async function markRead() {
-  try {
-    await api("/api/my/messages/read", {method: "POST"});
-    loadMyTasks();
-  } catch (e) {
-    say(e.message, "error");
-  }
-}
-
-loadMyTasks();
-setInterval(loadMyTasks, 10000);
-</script>
+      <div class="table-wrap" style="margin-top: 10px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Photos</th>
+              <th>Issue</th>
+              <th>Location</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if tasks %}
+              {% for item in tasks %}
+                <tr>
+                  <td>
+                    <a href="{{ url_for('tech_task_detail', complaint_id=item.id) }}">#{{ item.id }}</a>
+                  </td>
+                  <td>
+                    {% if item.image_url %}
+                      <a href="{{ item.image_url }}" target="_blank">
+                        <img src="{{ item.image_url }}" alt="Complaint photo" class="thumb">
+                      </a>
+                    {% else %}
+                      <span class="hint">No photo</span>
+                    {% endif %}
+                    {% if item.repair_image_url %}
+                      <div style="margin-top:6px;">
+                        <span class="hint">After repair:</span>
+                        <a href="{{ item.repair_image_url }}" target="_blank">
+                          <img src="{{ item.repair_image_url }}" alt="After repair photo" class="thumb">
+                        </a>
+                      </div>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <strong>{{ item.category|capitalize }}</strong>
+                    {% if item.fault_type %}
+                      <span class="hint">({{ item.fault_type }})</span>
+                    {% endif %}
+                    {% if item.category == 'pothole' %}
+                      <br>
+                      {% if item.detected %}
+                        <span class="status-pill status-Verified">Pothole verified{% if item.confidence is not none %} ({{ (item.confidence * 100)|round(0)|int }}%){% endif %}</span>
+                      {% else %}
+                        <span class="status-pill status-Detected">Needs manual review</span>
+                      {% endif %}
+                    {% endif %}
+                    {% if item.description %}
+                      <br><span class="hint">{{ item.description }}</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {{ item.location or '-' }}
+                    {% if item.pole_code %}
+                      <br><span class="hint">Pole: {{ item.pole_code }}</span>
+                    {% endif %}
+                    {% if item.latitude is not none and item.longitude is not none %}
+                      <br>
+                      <a href="https://www.google.com/maps?q={{ item.latitude }},{{ item.longitude }}" target="_blank" class="hint">
+                        Map ({{ item.latitude }}, {{ item.longitude }})
+                      </a>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="status-pill status-{{ item.status|replace(' ', '-') }}">
+                      {{ item.status }}
+                    </span>
+                    {% if item.tech_note %}
+                      <br><span class="hint">Remark: {{ item.tech_note }}</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ item.created_at }}</td>
+                  <td>
+                    {% if item.status == 'Assigned' %}
+                      <form action="{{ url_for('tech_update_status', complaint_id=item.id) }}" method="POST" class="stack-form">
+                        <input type="hidden" name="status" value="In Progress">
+                        <input type="text" name="tech_note" placeholder="Optional start note" maxlength="255">
+                        <button type="submit" class="btn btn-sm">Start Work (In Progress)</button>
+                      </form>
+                    {% elif item.status == 'In Progress' %}
+                      <form action="{{ url_for('tech_update_status', complaint_id=item.id) }}" method="POST" enctype="multipart/form-data" class="stack-form">
+                        <input type="hidden" name="status" value="Repaired">
+                        <input type="text" name="tech_note" placeholder="Repair remark (required)" required maxlength="255">
+                        <label class="hint" style="font-weight:400;">After-repair photo:
+                          <input type="file" name="repair_image" accept=".png,.jpg,.jpeg,image/png,image/jpeg" required>
+                        </label>
+                        <button type="submit" class="btn btn-sm">Mark Repaired</button>
+                      </form>
+                    {% elif item.status == 'Repaired' %}
+                      <span class="hint">Awaiting admin/sensor verification</span>
+                    {% else %}
+                      <span class="hint">Completed &amp; verified</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="7" class="hint">No tasks assigned to you yet.</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 </body>
 </html>

@@ -10,11 +10,17 @@
   {% include "_navbar.html" %}
   <main class="container">
     <header class="header">
-      <h1>Smart Public Infrastructure</h1>
+      <h1>Report an Infrastructure Issue</h1>
       <p class="subtitle">Report road potholes, faulty streetlights, or other civic issues in your area.</p>
     </header>
 
     <section class="card">
+      {% if selected_pole %}
+        <div class="alert alert-success" role="status">
+          Pre-filled for <strong>{{ selected_pole.pole_code }}</strong> ({{ selected_pole.location }}).
+        </div>
+      {% endif %}
+
       {% if error %}
         <div class="alert alert-error" role="alert">{{ error }}</div>
       {% endif %}
@@ -34,14 +40,28 @@
           </div>
         </div>
 
-        <div class="field">
-          <label for="category">Issue Category</label>
-          <select id="category" name="category" required>
-            <option value="">-- Select category --</option>
-            <option value="pothole" {% if form_data.get('category') == 'pothole' %}selected{% endif %}>Pothole</option>
-            <option value="streetlight" {% if form_data.get('category') == 'streetlight' %}selected{% endif %}>Streetlight</option>
-            <option value="other" {% if form_data.get('category') == 'other' %}selected{% endif %}>Other</option>
-          </select>
+        <div class="form-row">
+          <div class="field">
+            <label for="category">Issue Category</label>
+            <select id="category" name="category" required>
+              <option value="">-- Select category --</option>
+              <option value="pothole" {% if form_data.get('category') == 'pothole' %}selected{% endif %}>Pothole</option>
+              <option value="streetlight" {% if form_data.get('category') == 'streetlight' %}selected{% endif %}>Streetlight</option>
+              <option value="other" {% if form_data.get('category') == 'other' %}selected{% endif %}>Other</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="pole_id">Streetlight Pole <span class="hint">(optional)</span></label>
+            <select id="pole_id" name="pole_id">
+              <option value="">-- Not applicable / Unknown --</option>
+              {% for pole in poles %}
+                <option value="{{ pole.id }}" {% if form_data.get('pole_id')|string == pole.id|string %}selected{% endif %}>
+                  {{ pole.pole_code }} - {{ pole.location }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
 
         <div class="field">

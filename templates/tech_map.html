@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Assigned Tasks Map - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+  {% include "_navbar.html" %}
+
+  <main class="container">
+    <header class="header section-header">
+      <div>
+        <h1>Assigned Tasks Map</h1>
+        <p class="subtitle">Showing tasks assigned to <strong>{{ session.get('technician_name', 'Technician') }}</strong></p>
+      </div>
+      <a href="{{ url_for('technician_home') }}" class="btn btn-secondary btn-sm">Back to Task List</a>
+    </header>
+
+    {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <section class="card" style="margin-bottom: 20px;">
+      <div id="tech-map" class="map-box"></div>
+      <p id="tech-map-note" class="hint" style="margin: 8px 0 0;"></p>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top: 0; font-size: 1.15rem;">Assigned Locations ({{ tasks|length }})</h2>
+      <div class="table-wrap" style="margin-top: 10px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Issue</th>
+              <th>Location</th>
+              <th>Status</th>
+              <th>Navigate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if tasks %}
+              {% for t in tasks %}
+                <tr>
+                  <td><a href="{{ url_for('tech_task_detail', complaint_id=t.id) }}">#{{ t.id }}</a></td>
+                  <td>{{ t.category|capitalize }} ({{ t.fault_type }})</td>
+                  <td>{{ t.location }}{% if t.pole_code %} &bull; {{ t.pole_code }}{% endif %}</td>
+                  <td><span class="status-pill status-{{ t.status|replace(' ', '-') }}">{{ t.status }}</span></td>
+                  <td>
+                    {% if t.latitude is not none and t.longitude is not none %}
+                      <a href="https://www.google.com/maps/dir/?api=1&destination={{ t.latitude }},{{ t.longitude }}" target="_blank" class="btn btn-sm">Navigate</a>
+                    {% else %}
+                      <span class="hint">No GPS</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="5" class="hint">No tasks assigned to you yet.</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (function () {
+      const tasks = {{ tasks|tojson }};
+      const map = L.map("tech-map").setView([13.2152, 74.7434], 15);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors",
+      }).addTo(map);
+
+      const bounds = [];
+      let plotted = 0;
+
+      function esc(v) {
+        return String(v ?? "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      tasks.forEach(function (t) {
+        if (t.latitude === null || t.longitude === null) return;
+        plotted += 1;
+        const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${t.latitude},${t.longitude}`;
+        const popup = `
+          <strong>Ticket #${t.id}</strong> (${esc(t.category)})<br>
+          Fault: ${esc(t.fault_type)}<br>
+          Status: <b>${esc(t.status)}</b><br>
+          Location: ${esc(t.location)}<br>
+          <a href="${navUrl}" target="_blank">Navigate (Google Maps)</a> |
+          <a href="/technician/task/${t.id}">Details</a>
+        `;
+        L.marker([t.latitude, t.longitude]).addTo(map).bindPopup(popup);
+        bounds.push([t.latitude, t.longitude]);
+      });
+
+      const noteEl = document.getElementById("tech-map-note");
+      if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
+        noteEl.textContent = `Showing ${plotted} assigned task(s) with GPS coordinates.`;
+      } else {
+        noteEl.textContent = "None of your assigned tasks have GPS coordinates yet.";
+      }
+    })();
+  </script>
+</body>
+</html>

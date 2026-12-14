@@ -1,328 +1,201 @@
-<<<<<<< HEAD
 # Smart Public Infrastructure Management Platform
 
-A beginner-friendly web platform for reporting, tracking, and managing public infrastructure issues (road potholes and faulty streetlights) using Flask, MySQL, YOLOv8, and Arduino Uno.
+A full-stack public infrastructure monitoring and complaint management platform built with **Flask**, **MySQL**, **YOLOv8**, **MQTT (Mosquitto)**, and **ESP32** hardware. It automates pothole verification, streetlight fault detection, technician repair dispatch, proof-of-repair verification, live Leaflet mapping, and QR-based citizen reporting.
 
-## Features
-- **Citizen Portal (`/`):** Submit road, streetlight, or other complaints with a photo (PNG/JPG/JPEG, max 5 MB), location text, and optional browser GPS coordinates (`Use my location`).
-- **Complaint Tracking (`/track`):** Citizens can search by complaint ID or phone number to view status updates, timestamps, and thumbnails.
-- **Admin Dashboard (`/admin`):** Session-protected dashboard with summary cards, category/status/source filters, inline status updates (`Pending` -> `In Progress` -> `Resolved`), and a live **Streetlight Status** panel polling `/api/sensor/latest` every 5 seconds.
-- **AI Pothole Detection (`detect.py`, `/admin/scan`):** Automatically checks uploaded pothole photos with YOLOv8 (`conf=0.4`), saves annotated images to `static/detected/`, marks citizen complaints as `Pothole verified` or `Needs manual review`, and lets admins scan road images at `/admin/scan` to auto-create `source='AI'` complaints.
-- **Streetlight Monitoring (`streetlight.ino`, `serial_bridge.py`):** Reads LDR values from an Arduino Uno over USB serial (or `--simulate` mode) and posts readings to `/api/sensor`, automatically creating a `source='sensor'` complaint on `FAULT` without duplicating open tickets.
+---
+
+## Key Features
+- **Citizen Portal (`/citizen`, `/report?pole=POLE-001`):** Mobile-friendly complaint submission with image upload (PNG/JPG/JPEG, max 5 MB), browser GPS capture, per-phone rate limiting (`RATE_LIMIT_PER_HOUR`), QR pre-fill per pole, and a prominent ticket ID + `"Track this complaint"` confirmation page.
+- **Live Citizen Tracking (`/track`, `/api/track`):** Search by ticket ID or phone number with 10-second auto-refresh showing technician assignment, before/after repair photos, full status timeline, and a `"Fixed and verified"` notice once closed.
+- **YOLOv8 Pothole Verification (`detect.py`, `/admin/scan`):** Validates uploaded pothole photos (`STRICT_VALIDATION=true` rejects invalid/unclear uploads and logs to `rejected_reports`), saves annotated images to `static/detected/`, and verifies technician after-repair road photos automatically.
+- **Streetlight Fault Engine & Heartbeat Monitor (`fault_engine.py`, `app.py`):** Evaluates `lamp_cmd`, `lux`, `current`, and `is_daytime` to detect `LAMP_FAILURE`, `WIRING_POWER_FAULT`, `STUCK_ON`, and `POLE_OFFLINE` (after 30s without telemetry), preventing duplicate open tickets and auto-verifying repairs after `VERIFY_CONSECUTIVE_READINGS` (default `3`) healthy readings.
+- **MQTT & HTTP Ingestion (`mqtt_client.py`, `app.py`):** Subscribes to `poles/+/telemetry`, publishes relay commands to `poles/<pole_code>/command`, and keeps `POST /api/pole/<pole_code>/reading` + `POST /api/sensor` protected with `X-Device-Token`.
+- **Admin Dashboard, Map & QR Tools (`/admin`, `/admin/map`, `/admin/poles`):** Summary KPIs, ticket assignment, manual verification override, Chart.js analytics, 5-second auto-refreshing Leaflet OpenStreetMap dashboard, pole management, per-pole QR PNG downloads, and a printable QR poster sheet (`/admin/poles/qr-sheet`).
+- **Technician Portal (`/technician`, `/technician/map`):** Role-protected task list, assignment alerts, Google Maps navigation links, status progression (`Assigned -> In Progress -> Repaired`), and required remark + after-repair photo upload.
 
 ---
 
 ## Tech Stack
-- **Frontend:** HTML, CSS, JavaScript (`templates/`, `static/css/style.css`, `static/js/`)
+- **Frontend:** HTML, CSS, JavaScript, Leaflet + OpenStreetMap CDN, Chart.js CDN
 - **Backend:** Python 3.10+, Flask (`app.py`)
-- **Database:** MySQL (`mysql-connector-python`, configured via `.env` with `python-dotenv`)
-- **AI / Computer Vision:** YOLOv8 (`ultralytics`, `Pillow`)
-- **Hardware & Serial Bridge:** Arduino Uno (`hardware/arduino_code/streetlight.ino`), `pyserial`, `requests`
+- **Database:** MySQL (`mysql-connector-python`, `database/schema.sql`, `database/migration.sql`)
+- **AI / Vision:** YOLOv8 (`ultralytics`, `Pillow`), QR generation (`qrcode`)
+- **IoT / Hardware:** ESP32 (`hardware/esp32_pole/esp32_pole.ino`), Arduino Uno (`hardware/arduino_code/streetlight.ino`), Mosquitto MQTT (`paho-mqtt`)
 
 ---
 
 ## Project Structure
 ```text
 Smart_Public_Infrastructure/
-├── app.py                              # Flask server, routes, MySQL helpers, upload validation
-├── init_db.py                          # Runs database/schema.sql and seeds default admin
+├── app.py                              # Flask routes, repair verification, heartbeat thread
+├── init_db.py                          # Creates/migrates MySQL tables & seeds initial accounts/poles
+├── fault_engine.py                     # Streetlight fault rules (LAMP_FAILURE, WIRING_POWER_FAULT, STUCK_ON)
+├── mqtt_client.py                      # Background MQTT client (poles/+/telemetry & command publish)
 ├── detect.py                           # YOLOv8 pothole detection helper
-├── serial_bridge.py                    # Reads Arduino COM port (or --simulate) -> POST /api/sensor
-├── train_pothole.ipynb                 # Google Colab notebook to train YOLOv8n on Roboflow data
+├── simulate_pole.py                    # Pole simulator for HTTP and --mqtt testing
+├── serial_bridge.py                    # Optional Arduino Uno COM-port bridge -> /api/sensor
+├── evaluate.py                         # Evaluates YOLO accuracy/precision/recall, faults & timings -> CSV
+├── test_plan.md                        # System evaluation test cases
+├── train_pothole.ipynb                 # Google Colab notebook for training YOLOv8n on pothole data
 ├── requirements.txt                    # Python dependencies
-├── .env.example                        # Environment variable template
+├── .env.example                        # Template for environment variables
 ├── database/
-│   └── schema.sql                      # MySQL database & table definitions (InnoDB, utf8mb4)
+│   ├── schema.sql                      # Full MySQL schema (InnoDB, utf8mb4)
+│   └── migration.sql                   # Idempotent schema upgrade script
 ├── hardware/
-│   └── arduino_code/
-│       └── streetlight.ino             # Arduino Uno sketch (LDR on A0, LED on pin 8)
-├── models/
-│   └── best.pt                         # Place trained YOLOv8 weights here
-├── static/
-│   ├── css/style.css                   # Shared responsive stylesheet
-│   ├── js/citizen.js                   # Geolocation helper for citizen form
-│   ├── js/admin.js                     # 5-second polling for Streetlight Status panel
-│   └── detected/                       # Annotated YOLOv8 output images
-├── templates/                          # Jinja2 HTML templates
-└── uploads/                            # Citizen & scanner image uploads
+│   ├── esp32_pole/esp32_pole.ino       # ESP32 MQTT firmware (LDR + ACS712 + Relay)
+│   └── arduino_code/streetlight.ino    # Legacy Arduino Uno LDR serial monitor sketch
+├── models/                             # Place trained YOLOv8 weights at models/best.pt
+├── static/                             # css/style.css, js/ (citizen, track, admin, admin_map), detected/
+├── templates/                          # Jinja2 templates for citizen, admin, and technician portals
+└── uploads/                            # Citizen & repair image uploads (served via /uploads/<filename>)
 ```
 
 ---
 
 ## Setup Instructions (Windows)
 
-### 1. Create and Activate Virtual Environment
+### 1. Python Virtual Environment
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-### 2. Configure Environment Variables (`.env`)
-Copy `.env.example` to `.env`:
+### 2. Configure `.env`
+Copy `.env.example` to `.env` and fill in your credentials (never commit `.env`):
 ```powershell
 Copy-Item .env.example .env
 ```
-Open `.env` and fill in your values:
+Example `.env`:
 ```env
 DB_HOST=localhost
 DB_USER=root
 DB_PASSWORD=your_mysql_password
 DB_NAME=smart_infrastructure
-SECRET_KEY=replace_with_a_long_random_string
+SECRET_KEY=replace_with_a_long_random_hex_string
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=your_admin_password
+TECH_PASSWORD=your_technician_password
+DEVICE_TOKEN=replace_with_a_random_device_token
+MQTT_HOST=127.0.0.1
+MQTT_PORT=1883
+MQTT_USER=
+MQTT_PASSWORD=
+STRICT_VALIDATION=true
+POTHOLE_CONF_THRESHOLD=0.4
+RATE_LIMIT_PER_HOUR=5
+VERIFY_CONSECUTIVE_READINGS=3
 ```
 
-### 3. Create the MySQL Database & Seed Default Admin
-Make sure MySQL Server is running, then initialize the database:
-```powershell
-python init_db.py
-```
-`init_db.py` executes [database/schema.sql](database/schema.sql) to create the `smart_infrastructure` database and tables (`complaints`, `sensor_readings`, `admins`) and creates the admin account with a hashed password (`werkzeug.security`).
+### 3. MySQL Database Setup
+1. Start MySQL Server on Windows (or open **MySQL Workbench** and verify your connection).
+2. Run `init_db.py` to execute [database/schema.sql](database/schema.sql) and [database/migration.sql](database/migration.sql), and seed default admin, technicians (`tech1`, `tech2`), and sample poles (`POLE-001`, `POLE-002`, `POLE-003`):
+   ```powershell
+   .\venv\Scripts\python.exe init_db.py
+   ```
+   *(If `ADMIN_PASSWORD` or `TECH_PASSWORD` is left blank in `.env`, `init_db.py` generates strong random initial passwords and prints them once in the terminal.)*
 
-*(Optional)* To run the SQL manually in **MySQL Workbench**:
-1. Open `database/schema.sql` via **File -> Open SQL Script...** and execute it.
-2. Still run `python init_db.py` once afterward so the default admin user is inserted.
+### 4. Install & Start Mosquitto MQTT Broker (Windows)
+1. Download the Windows x64 installer from [mosquitto.org/download](https://mosquitto.org/download/) and install to `C:\Program Files\mosquitto`.
+2. Start the broker (choose one):
+   - **Windows Service** (run PowerShell as Administrator):
+     ```powershell
+     net start mosquitto
+     ```
+   - **Foreground terminal (verbose logs):**
+     ```powershell
+     & "C:\Program Files\mosquitto\mosquitto.exe" -v
+     ```
+3. Verify MQTT traffic in another terminal:
+   ```powershell
+   & "C:\Program Files\mosquitto\mosquitto_sub.exe" -h 127.0.0.1 -p 1883 -t "poles/#" -v
+   ```
+   *(Note: To allow an external ESP32 over LAN on Mosquitto 2.x, configure `listener 1883` and `allow_anonymous true` or username/password in `mosquitto.conf`, and permit TCP port 1883 in Windows Firewall.)*
 
-### 4. Run the Flask Application
+### 5. YOLOv8 Pothole Model (`models/best.pt`)
+1. Open [train_pothole.ipynb](train_pothole.ipynb) in Google Colab (`T4 GPU`) to train `yolov8n` on a Roboflow pothole dataset (`50` epochs, `imgsz=640`).
+2. Save the resulting weights to `models/best.pt`.
+3. If `models/best.pt` is absent, `detect.py` falls back to `yolov8n.pt` with a warning so the platform stays runnable.
+
+---
+
+## ESP32 Hardware Wiring (`hardware/esp32_pole/esp32_pole.ino`)
+
+> **Safety Notice:** Use a low-voltage DC LED lamp only (5V-12V DC). Never wire mains AC without isolated industrial hardware.
+
+Because the ESP32 ADC pins (`0-3.3 V` max) cannot safely accept the 5 V ACS712 output (`~2.5 V` at `0 A`, up to `4.5 V` under load), **use a 10k + 10k resistor voltage divider** on `ACS712 OUT`.
+
+| ESP32 Pin | Connected To | Notes |
+|-----------|-------------|-------|
+| `3.3V` | LDR leg 1 | 3.3 V divider supply |
+| `GPIO 34` (ADC1) | LDR leg 2 + `10k Ohm` to `GND` | Light level (`lux` approximation) |
+| `GPIO 35` (ADC1) | Midpoint of `ACS712 OUT --- [10k] --- GPIO 35 --- [10k] --- GND` | Scales 0-5 V safely to 0-2.5 V |
+| `GPIO 26` | Relay `IN` | Drives relay control input (`active LOW` default) |
+| `VIN (5V)` | ACS712 `VCC` + Relay `VCC` | 5 V sensor & relay supply |
+| `GND` | Common `GND` | Shared ground across ESP32, LDR divider, ACS712, Relay, DC Lamp (-) |
+| Lamp Series Loop | DC Supply (+) -> Relay `COM`/`NO` -> `ACS712 IP+/IP-` -> LED Lamp (+) | Current flows through ACS712 when lamp is ON |
+
+Before flashing in Arduino IDE:
+1. Install **PubSubClient** by Nick O'Leary via Library Manager.
+2. Edit `WIFI_SSID`, `WIFI_PASSWORD`, `MQTT_BROKER` (your PC's LAN IPv4), and `POLE_CODE` (e.g. `POLE-001`) at the top of `esp32_pole.ino`.
+3. Upload and monitor Serial at `115200` baud.
+
+---
+
+## Running the Application
+Start Flask (with `use_reloader=False` so the heartbeat monitor and MQTT client threads start once):
 ```powershell
-python app.py
+.\venv\Scripts\python.exe app.py
 ```
 Open `http://127.0.0.1:5000/` in your browser.
 
 ---
 
-## Default Admin Login
-- **URL:** `http://127.0.0.1:5000/admin/login`
-- **Username:** Value of `ADMIN_USERNAME` in `.env` (default: `admin`)
-- **Password:** Value of `ADMIN_PASSWORD` in `.env`. If `ADMIN_PASSWORD` was left blank when running `python init_db.py`, `init_db.py` generates a random initial password and prints it once in the terminal.
+## Default Logins
+Credentials are configured in `.env` and hashed in MySQL by `init_db.py`:
+- **Citizen Portal (no login):** `http://127.0.0.1:5000/citizen` (or `/report?pole=POLE-001`)
+- **Ticket Tracker (no login):** `http://127.0.0.1:5000/track`
+- **Admin Login:** `http://127.0.0.1:5000/admin/login`
+  - **Username:** `ADMIN_USERNAME` from `.env` (default `admin`)
+  - **Password:** `ADMIN_PASSWORD` from `.env`
+- **Technician Login:** `http://127.0.0.1:5000/technician/login`
+  - **Usernames:** `tech1` (`Ramesh Kumar`), `tech2` (`Santosh Naik`)
+  - **Password:** `TECH_PASSWORD` from `.env`
 
 ---
 
-## Training & Placing the YOLOv8 Model
-1. Open [train_pothole.ipynb](train_pothole.ipynb) in **Google Colab** (`T4 GPU`).
-2. Follow the instructions inside the notebook to download a YOLOv8-format pothole dataset from **Roboflow Universe**, train `yolov8n` for 50 epochs (`imgsz=640`), and download `best.pt`.
-3. Place the downloaded file at `models/best.pt` and restart `python app.py`.
-4. If `models/best.pt` is missing, `detect.py` prints a warning and falls back to `yolov8n.pt` so the app continues running without crashing.
+## Simulator Commands (Testing Without Hardware)
+
+### Pole Telemetry Simulator (`simulate_pole.py`)
+```powershell
+# MQTT mode (Mosquitto + app.py running):
+.\venv\Scripts\python.exe simulate_pole.py --pole POLE-001 --fault none --mqtt --count 1
+.\venv\Scripts\python.exe simulate_pole.py --pole POLE-001 --fault lamp_failure --mqtt --count 1
+.\venv\Scripts\python.exe simulate_pole.py --pole POLE-002 --fault wiring --mqtt --count 1
+.\venv\Scripts\python.exe simulate_pole.py --pole POLE-003 --fault stuck_on --mqtt --count 1
+.\venv\Scripts\python.exe simulate_pole.py --pole POLE-001 --fault offline --mqtt
+
+# HTTP fallback mode (requires DEVICE_TOKEN in .env):
+.\venv\Scripts\python.exe simulate_pole.py --pole POLE-001 --fault lamp_failure --count 1
+```
+
+### Legacy Arduino Serial Bridge (`serial_bridge.py`)
+```powershell
+# Simulated LDR readings -> POST /api/sensor (uses DEVICE_TOKEN from .env):
+.\venv\Scripts\python.exe serial_bridge.py --simulate --count 4
+
+# Real Arduino Uno on COM3:
+.\venv\Scripts\python.exe serial_bridge.py --port COM3
+```
 
 ---
 
-## Hardware Wiring & Serial Bridge
-
-### Arduino Uno Wiring (`hardware/arduino_code/streetlight.ino`)
-- **LDR Voltage Divider:** `5V --- [LDR] --- A0 --- [10k Ohm Resistor] --- GND`
-- **Streetlight LED:** `Pin 8 --- [220 Ohm Resistor] --- LED (+) --- LED (-) --- GND`
-- Upload `hardware/arduino_code/streetlight.ino` in the Arduino IDE (at `9600` baud). Adjust `DARK_THRESHOLD` (default `400`) after checking Serial Monitor values in light vs. dark, then close the Serial Monitor before starting `serial_bridge.py`.
-
-### Running the Serial Bridge
-In a second terminal (with `venv` activated and `app.py` running):
-- **With Arduino Uno connected** (replace `COM3` with your Uno's COM port):
-  ```powershell
-  python serial_bridge.py --port COM3
-  ```
-- **Without hardware (simulation mode):**
-  ```powershell
-  python serial_bridge.py --simulate
-  ```
-=======
-# 🏙️ Smart Public Infrastructure Management Platform
-
-## 📌 Project Overview
-
-The **Smart Public Infrastructure Management Platform** is a web-based application designed to improve the monitoring and maintenance of public infrastructure, particularly roads and streetlights.
-
-The system provides a centralized platform where citizens can report infrastructure problems, administrators can manage complaints, and hardware sensors can help monitor infrastructure conditions.
-
-The main objective is to make public infrastructure maintenance more efficient, transparent, and reliable through smart technology.
-
-## 🎯 Objectives
-
-- To provide an online platform for citizens to report infrastructure problems.
-- To detect and monitor potholes on roads.
-- To monitor streetlight conditions using hardware sensors.
-- To provide an admin dashboard for complaint management.
-- To reduce manual inspection and improve maintenance response.
-- To integrate hardware and software for smart infrastructure monitoring.
-
-## ✨ Key Features
-
-### 1. Citizen Complaint Registration
-- Citizens can register complaints about public infrastructure.
-- Upload images of damaged roads and potholes.
-- Submit complaint details and location information.
-- Track submitted complaints.
-
-### 2. Admin Dashboard
-- Centralized complaint management.
-- View registered complaints.
-- Monitor infrastructure issues.
-- Update complaint status.
-- Manage reported problems.
-
-### 3. Pothole Detection
-- Image-based pothole identification.
-- YOLOv8-based object detection.
-- Detection of road damage from uploaded images.
-- Automatic complaint and ticket generation for confirmed issues.
-
-### 4. Smart Streetlight Monitoring
-- Hardware-based streetlight monitoring.
-- Arduino-based sensor integration.
-- Collection of sensor readings.
-- Identification of possible streetlight faults.
-- Reporting of detected issues to the software platform.
-
-### 5. Hardware and Software Integration
-- Arduino microcontroller for hardware operations.
-- Sensors for infrastructure monitoring.
-- Flask backend for communication.
-- Website interface for displaying information.
-
-## 🛠️ Technologies Used
-
-| Component | Technology |
-|---|---|
-| Frontend | HTML, CSS, JavaScript |
-| Backend | Python, Flask |
-| Database | SQLite |
-| Object Detection | YOLOv8 |
-| Hardware Controller | Arduino |
-| Sensors | Based on selected hardware modules |
-| Development Tool | Visual Studio Code |
-| Version Control | Git and GitHub |
-
-## 📂 Project Structure
-
-```text
-Smart_Public_Infrastructure/
-│
-├── app.py
-├── requirements.txt
-├── README.md
-│
-├── templates/
-│   ├── index.html
-│   ├── register.html
-│   └── admin.html
-│
-├── static/
-│   ├── css/
-│   ├── js/
-│   └── images/
-│
-├── uploads/
-│
-├── hardware/
-│   └── arduino_code/
-│
-├── database/
-│
-└── venv/
-```
-
-*Note: The structure above is a suggested layout. Adjust the filenames and folders according to the actual project.*
-
-## ⚙️ Installation and Setup
-
-### Prerequisites
-
-Install the following software:
-
-- Python
-- Visual Studio Code
-- Git
-- Arduino IDE (for hardware integration)
-
-### Step 1: Clone the Repository
-
-```bash
-git clone https://github.com/Vidya-636364/SMART_PUBLIC_INFRASTRUCTURE_MANAGEMENT_PLATFORM.git
-```
-
-### Step 2: Navigate to the Project Folder
-
-```bash
-cd SMART_PUBLIC_INFRASTRUCTURE_MANAGEMENT_PLATFORM
-```
-
-### Step 3: Create a Virtual Environment
-
-```bash
-python -m venv venv
-```
-
-### Step 4: Activate Virtual Environment
-
-For Windows:
-
-```bash
-venv\Scripts\activate
-```
-
-### Step 5: Install Required Packages
-
-```bash
-pip install -r requirements.txt
-```
-
-### Step 6: Run the Flask Application
-
-```bash
-python app.py
-```
-
-### Step 7: Open the Application
-
-Open your browser and visit:
-
-```text
-http://127.0.0.1:5000
-```
-
-## 🔄 System Workflow
-
-1. Citizens open the web application.
-2. Citizens register complaints by providing issue details, images, and location.
-3. The Flask backend receives the complaint.
-4. The pothole detection module processes uploaded images.
-5. Arduino-based hardware collects streetlight sensor readings.
-6. The backend processes incoming data.
-7. The admin dashboard displays complaints and detected issues.
-8. Administrators can review and update complaint statuses.
-
-## 🔌 Hardware Integration
-
-The hardware component uses an Arduino microcontroller connected to suitable sensors for monitoring streetlight conditions.
-
-The collected readings are communicated to the backend application for processing and monitoring.
-
-The exact sensors and communication modules depend on the final hardware implementation.
-
-## 🚀 Future Enhancements
-
-- Real-time infrastructure monitoring.
-- GPS-based complaint tracking.
-- Mobile application integration.
-- Advanced AI-based road damage detection.
-- Automated maintenance notifications.
-- Smart city infrastructure analytics.
-- Integration with municipal management systems.
-
-## 👩‍💻 Project Information
-
-**Project Name:** Smart Public Infrastructure Management Platform
-
-**Project Type:** Mini Project
-
-**Developer:** Vidyashree
-
-**GitHub Repository:**  
-https://github.com/Vidya-636364/SMART_PUBLIC_INFRASTRUCTURE_MANAGEMENT_PLATFORM
-
-## 📌 Conclusion
-
-The Smart Public Infrastructure Management Platform aims to improve public infrastructure maintenance through the integration of web technologies, artificial intelligence, and IoT-based hardware monitoring.
-
-By connecting citizens, administrators, and smart monitoring devices, the system provides a centralized approach to identifying and managing infrastructure problems.
->>>>>>> 55c40cc5ca767c62c003c5f829a4341f8f1939c7
+## System Evaluation (`test_plan.md` & `evaluate.py`)
+1. Follow [test_plan.md](test_plan.md) for manual & functional test cases covering all fault types, AI edge cases, and ticket verification.
+2. Run the automated evaluation script:
+   ```powershell
+   # Place labelled road images in test_images\pothole\ and test_images\non_pothole\
+   .\venv\Scripts\python.exe evaluate.py --images-dir test_images --output evaluation_results.csv
+   ```
+   This prints a summary table and writes `evaluation_results.csv` with pothole accuracy/precision/recall/F1, fault detection accuracy, fault-to-ticket creation latency, and repair verification timing.

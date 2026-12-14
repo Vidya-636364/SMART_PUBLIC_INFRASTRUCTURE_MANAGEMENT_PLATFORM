@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Complaint #{{ complaint.id }} - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% include "_navbar.html" %}
+
+  <main class="container">
+    <header class="header section-header">
+      <div>
+        <h1>Complaint #{{ complaint.id }}</h1>
+        <p class="subtitle">
+          <span class="status-pill status-{{ complaint.status|replace(' ', '-') }}">{{ complaint.status }}</span>
+          &bull; Source: {{ complaint.source }} &bull; Created: {{ complaint.created_at }}
+        </p>
+      </div>
+      <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+    </header>
+
+    {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <section class="card" style="margin-bottom: 20px;">
+      <h2 style="margin-top: 0; font-size: 1.15rem;">Details</h2>
+      <ul class="meta-list" style="margin-bottom: 12px;">
+        <li><strong>Category:</strong> {{ complaint.category|capitalize }} {% if complaint.fault_type %}({{ complaint.fault_type }}){% endif %}</li>
+        <li><strong>Description:</strong> {{ complaint.description }}</li>
+        <li><strong>Location:</strong> {{ complaint.location or '-' }} {% if complaint.pole_code %}(Pole: {{ complaint.pole_code }}){% endif %}</li>
+        <li><strong>Reporter:</strong> {{ complaint.name or '-' }} ({{ complaint.phone or '-' }})</li>
+        {% if complaint.category == 'pothole' %}
+          <li>
+            <strong>AI Detection:</strong>
+            {% if complaint.detected %}
+              <span class="status-pill status-Verified">Pothole verified</span>
+              {% if complaint.confidence is not none %}
+                (Confidence: {{ (complaint.confidence * 100)|round(1) }}%)
+              {% endif %}
+            {% else %}
+              <span class="status-pill status-Detected">Needs manual review</span>
+              {% if complaint.confidence is not none %}
+                (Confidence: {{ (complaint.confidence * 100)|round(1) }}%)
+              {% endif %}
+            {% endif %}
+          </li>
+        {% endif %}
+        <li><strong>Assigned Technician:</strong> {{ complaint.assigned_technician_name or 'Unassigned' }}</li>
+        {% if complaint.repaired_at %}
+          <li><strong>Repaired At:</strong> {{ complaint.repaired_at }}</li>
+        {% endif %}
+        {% if complaint.verified_at %}
+          <li><strong>Verified At:</strong> {{ complaint.verified_at }}</li>
+        {% endif %}
+        {% if complaint.tech_note %}
+          <li><strong>Technician Remark:</strong> {{ complaint.tech_note }}</li>
+        {% endif %}
+      </ul>
+
+      {% if complaint.status in ('Repaired', 'In Progress') %}
+        <form action="{{ url_for('admin_update_status', complaint_id=complaint.id) }}" method="POST" style="margin-bottom: 16px;">
+          <input type="hidden" name="status" value="Verified">
+          <input type="hidden" name="manual_override" value="1">
+          <button type="submit" class="btn btn-sm">Verify Manually (Admin Override)</button>
+        </form>
+      {% endif %}
+
+      <div class="form-row">
+        <div>
+          <p><strong>Before (Reported / Annotated Photo)</strong></p>
+          {% if complaint.image_url %}
+            <a href="{{ complaint.image_url }}" target="_blank">
+              <img src="{{ complaint.image_url }}" alt="Complaint photo" style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border);">
+            </a>
+          {% else %}
+            <p class="hint">No photo uploaded.</p>
+          {% endif %}
+        </div>
+        <div>
+          <p><strong>After-Repair Photo</strong></p>
+          {% if complaint.repair_image_url %}
+            <a href="{{ complaint.repair_image_url }}" target="_blank">
+              <img src="{{ complaint.repair_image_url }}" alt="After repair photo" style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border);">
+            </a>
+          {% else %}
+            <p class="hint">No after-repair photo yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top: 0; font-size: 1.15rem;">Status Timeline</h2>
+      {% if complaint.history %}
+        <ul class="timeline">
+          {% for ev in complaint.history %}
+            <li class="timeline-item">
+              <strong>{{ ev.new_status }}</strong>
+              {% if ev.old_status %}
+                <span class="hint">(from {{ ev.old_status }})</span>
+              {% endif %}
+              <div class="hint">Changed by {{ ev.changed_by_role }} &bull; {{ ev.changed_at }}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="hint">No history recorded yet.</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>
