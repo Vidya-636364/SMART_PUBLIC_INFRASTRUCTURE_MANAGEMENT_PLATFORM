@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Pothole Scan - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% include "_navbar.html" %}
+
+  <main class="container">
+    <header class="header">
+      <h1>AI Pothole Scanner</h1>
+      <p class="subtitle">Upload a road image to scan with YOLOv8. Detected potholes automatically create a complaint.</p>
+    </header>
+
+    <section class="card">
+      {% if error %}
+        <div class="alert alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form action="{{ url_for('admin_scan') }}" method="POST" enctype="multipart/form-data" class="form-grid">
+        <div class="field">
+          <label for="location">Road Location / Camera Name <span class="hint">(optional)</span></label>
+          <input type="text" id="location" name="location" maxlength="255"
+                 placeholder="e.g. NH-66 Junction Cam 2" value="{{ location }}">
+        </div>
+
+        <div class="field">
+          <label for="image">Road Image <span class="hint">(PNG, JPG, or JPEG, max 5 MB)</span></label>
+          <input type="file" id="image" name="image" accept=".png,.jpg,.jpeg,image/png,image/jpeg" required>
+        </div>
+
+        <div>
+          <button type="submit" class="btn">Scan Image</button>
+          <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+        </div>
+      </form>
+
+      {% if result %}
+        <hr style="margin: 22px 0; border: 0; border-top: 1px solid var(--border);">
+
+        {% if result.found %}
+          <div class="alert alert-success" role="status">
+            <strong>Pothole verified!</strong> Confidence: {{ (result.confidence * 100)|round(1) }}%.
+            Complaint <strong>#{{ result.complaint_id }}</strong> was created automatically (source: <code>AI</code>).
+          </div>
+        {% else %}
+          <div class="alert alert-error" role="status">
+            No potholes detected (confidence threshold 0.40). No complaint was created.
+          </div>
+        {% endif %}
+
+        {% if result.preview_url %}
+          <p><strong>Annotated Output:</strong></p>
+          <a href="{{ result.preview_url }}" target="_blank">
+            <img src="{{ result.preview_url }}" alt="Annotated scan result"
+                 style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border);">
+          </a>
+        {% endif %}
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

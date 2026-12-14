@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Complaint Submitted - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% include "_navbar.html" %}
+  <main class="container">
+    <header class="header">
+      <h1>Smart Public Infrastructure</h1>
+      <p class="subtitle">Thank you for helping keep public infrastructure safe.</p>
+    </header>
+
+    <section class="card">
+      <div class="alert alert-success" role="status">
+        Your complaint has been registered successfully.
+      </div>
+
+      <p>Save your complaint ID to track future updates:</p>
+      <div class="ticket-badge">Complaint ID: #{{ complaint_id }}</div>
+
+      <ul class="meta-list">
+        <li><strong>Category:</strong> {{ category|capitalize }}</li>
+        <li><strong>Status:</strong> {{ status }}</li>
+      </ul>
+
+      <a href="{{ url_for('home') }}" class="btn">Submit Another Complaint</a>
+    </section>
+  </main>
+</body>
+</html>

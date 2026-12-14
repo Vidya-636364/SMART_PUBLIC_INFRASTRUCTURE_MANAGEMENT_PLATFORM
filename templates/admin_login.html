@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Login - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% include "_navbar.html" %}
+
+  <main class="container" style="max-width: 480px;">
+    <header class="header">
+      <h1>Admin Login</h1>
+      <p class="subtitle">Sign in to manage citizen, AI, and sensor complaints.</p>
+    </header>
+
+    <section class="card">
+      {% if error %}
+        <div class="alert alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form action="{{ url_for('admin_login') }}" method="POST" class="form-grid">
+        <div class="field">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required autofocus
+                 placeholder="admin" value="{{ username or '' }}">
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required
+                 placeholder="Enter your password"
+                 style="width:100%;padding:10px 12px;font:inherit;border:1px solid var(--border);border-radius:8px;">
+        </div>
+
+        <div>
+          <button type="submit" class="btn">Log In</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<nav class="navbar">
+  <div class="nav-inner">
+    <a href="{{ url_for('home') }}" class="nav-brand">Smart Public Infrastructure</a>
+    <div class="nav-links">
+      <a href="{{ url_for('home') }}" class="nav-link {% if request.endpoint in ('home', 'submit_complaint') %}active{% endif %}">Home</a>
+      <a href="{{ url_for('track_complaints') }}" class="nav-link {% if request.endpoint == 'track_complaints' %}active{% endif %}">Track</a>
+      <a href="{{ url_for('admin_dashboard') }}" class="nav-link {% if request.endpoint in ('admin_dashboard', 'admin_login') %}active{% endif %}">Admin</a>
+      {% if session.get('admin_id') %}
+        <a href="{{ url_for('admin_scan') }}" class="nav-link {% if request.endpoint == 'admin_scan' %}active{% endif %}">AI Scan</a>
+        <a href="{{ url_for('admin_logout') }}" class="nav-link">Logout</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>

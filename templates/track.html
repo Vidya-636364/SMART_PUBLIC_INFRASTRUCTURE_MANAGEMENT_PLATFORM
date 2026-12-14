@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Track Complaints - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% include "_navbar.html" %}
+
+  <main class="container">
+    <header class="header">
+      <h1>Track Your Complaint</h1>
+      <p class="subtitle">Enter your complaint ID or phone number to check the latest status.</p>
+    </header>
+
+    <section class="card">
+      {% if error %}
+        <div class="alert alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form action="{{ url_for('track_complaints') }}" method="GET" class="form-grid">
+        <div class="field">
+          <label for="query">Complaint ID or Phone Number</label>
+          <div class="search-row">
+            <input type="text" id="query" name="q" required
+                   placeholder="e.g. 12 or 9876543210" value="{{ query }}">
+            <button type="submit" class="btn">Search</button>
+          </div>
+        </div>
+      </form>
+
+      {% if searched %}
+        {% if complaints %}
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Category</th>
+                  <th>Description</th>
+                  <th>Photo</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in complaints %}
+                  <tr>
+                    <td>#{{ item.id }}</td>
+                    <td>{{ item.category|capitalize }}</td>
+                    <td>
+                      {{ item.description }}
+                      {% if item.location %}
+                        <br><span class="hint">{{ item.location }}</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if item.image_url %}
+                        <a href="{{ item.image_url }}" target="_blank">
+                          <img src="{{ item.image_url }}" alt="Complaint photo" class="thumb">
+                        </a>
+                      {% else %}
+                        <span class="hint">No photo</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <span class="status-pill status-{{ item.status|replace(' ', '-') }}">
+                        {{ item.status }}
+                      </span>
+                    </td>
+                    <td>{{ item.created_at }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="subtitle" style="margin-top: 16px;">No complaints found matching "{{ query }}".</p>
+        {% endif %}
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

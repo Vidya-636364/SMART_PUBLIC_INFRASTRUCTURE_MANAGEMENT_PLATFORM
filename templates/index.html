@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Report Infrastructure Issue - Smart Public Infrastructure</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% include "_navbar.html" %}
+  <main class="container">
+    <header class="header">
+      <h1>Smart Public Infrastructure</h1>
+      <p class="subtitle">Report road potholes, faulty streetlights, or other civic issues in your area.</p>
+    </header>
+
+    <section class="card">
+      {% if error %}
+        <div class="alert alert-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form action="{{ url_for('submit_complaint') }}" method="POST" enctype="multipart/form-data" class="form-grid">
+        <div class="form-row">
+          <div class="field">
+            <label for="name">Your Name</label>
+            <input type="text" id="name" name="name" required maxlength="100"
+                   placeholder="e.g. Asha Rao" value="{{ form_data.get('name', '') }}">
+          </div>
+
+          <div class="field">
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" name="phone" required maxlength="20"
+                   placeholder="e.g. 9876543210" value="{{ form_data.get('phone', '') }}">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="category">Issue Category</label>
+          <select id="category" name="category" required>
+            <option value="">-- Select category --</option>
+            <option value="pothole" {% if form_data.get('category') == 'pothole' %}selected{% endif %}>Pothole</option>
+            <option value="streetlight" {% if form_data.get('category') == 'streetlight' %}selected{% endif %}>Streetlight</option>
+            <option value="other" {% if form_data.get('category') == 'other' %}selected{% endif %}>Other</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" rows="3" required
+                    placeholder="Describe the issue (size, pole number, nearby landmark)...">{{ form_data.get('description', '') }}</textarea>
+        </div>
+
+        <div class="field">
+          <label for="location">Location / Landmark</label>
+          <input type="text" id="location" name="location" required maxlength="255"
+                 placeholder="e.g. Near Main Bus Stand, MG Road" value="{{ form_data.get('location', '') }}">
+          <div class="location-actions">
+            <button type="button" id="use-location-btn" class="btn btn-secondary">Use my location</button>
+            <span id="geo-status" class="geo-status">Optional GPS coordinates</span>
+          </div>
+        </div>
+
+        <!-- Hidden GPS coordinates filled by "Use my location" -->
+        <input type="hidden" id="latitude" name="latitude" value="{{ form_data.get('latitude', '') }}">
+        <input type="hidden" id="longitude" name="longitude" value="{{ form_data.get('longitude', '') }}">
+
+        <div class="field">
+          <label for="image">
+            Upload Photo <span class="hint">(PNG, JPG, or JPEG, max 5 MB)</span>
+          </label>
+          <input type="file" id="image" name="image" accept=".png,.jpg,.jpeg,image/png,image/jpeg">
+        </div>
+
+        <div>
+          <button type="submit" class="btn">Submit Complaint</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/citizen.js') }}"></script>
+</body>
+</html>

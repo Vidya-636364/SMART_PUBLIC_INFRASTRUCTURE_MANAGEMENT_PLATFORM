@@ -1,0 +1,17 @@
+# Python virtual environment
+venv/
+
+# Uploaded & detected runtime images
+uploads/
+static/detected/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Local databases & model weights
+*.db
+*.pt
+
+# Environment variables
+.env
