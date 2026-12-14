@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Dashboard</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 24px; background: #f5f5f5; color: #222; }
+  h2 { margin: 0 0 6px; }
+  a { color: #2874a6; }
+  .box { background: #fff; padding: 20px; margin-top: 20px; border-radius: 8px; overflow-x: auto; }
+  .box h3 { margin-top: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
+  th { background: #eee; white-space: nowrap; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .stat { background: #fff; border-radius: 8px; padding: 12px 18px; min-width: 140px; }
+  .stat b { display: block; font-size: 22px; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e3e8ed; }
+  .ok, .Verified { background: #d8efe3; color: #1f7a4d; }
+  .faulty, .Detected, .High { background: #fbe3e1; color: #b3261e; }
+  .offline { background: #e3e8ed; color: #555; }
+  .Assigned, .In-Progress, .Medium { background: #fdecd0; color: #8a5300; }
+  .Repaired { background: #d9ecf3; color: #0b5d7a; }
+  button { cursor: pointer; border: 0; border-radius: 5px; background: #2874a6; color: #fff; padding: 6px 10px; }
+  select { padding: 5px; }
+  #msg { min-height: 1.4em; margin-top: 12px; }
+  #msg.error { color: #b3261e; }
+  #msg.success { color: #1f7a4d; }
+  .thumb { height: 40px; border-radius: 4px; margin-right: 4px; }
+</style>
+</head>
+<body>
+
+<h2>Admin Dashboard</h2>
+<a href="/admin/logout">Log out</a> |
+<a href="/">Citizen portal</a> |
+<a href="/tech">Technician portal</a>
+
+<div class="stats" id="stats"></div>
+<p id="msg" role="status"></p>
+
+<div class="box">
+  <h3>Streetlight poles</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Location</th><th>Lamp</th><th>Light</th><th>Current (A)</th><th>Fault</th><th>Status</th><th>Last seen</th></tr></thead>
+    <tbody id="poles"><tr><td colspan="9">Loading...</td></tr></tbody>
+  </table>
+</div>
+
+<div class="box">
+  <h3>Tickets</h3>
+  <table>
+    <thead><tr><th>#</th><th>Issue</th><th>Where</th><th>Source</th><th>Reports</th><th>Priority</th><th>Status</th><th>Technician</th><th>Photo</th><th>Action</th></tr></thead>
+    <tbody id="tickets"><tr><td colspan="10">Loading...</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let technicians = [];
+
+function esc(v) {
+  if (v === null || v === undefined || v === "") return "-";
+  return String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function cls(v) { return String(v || "").replace(/\s+/g, "-"); }
+function say(text, kind) { const m = $("msg"); m.textContent = text; m.className = kind || ""; }
+
+async function api(path, options) {
+  const res = await fetch(path, options);
+  if (res.status === 401) { window.location = "/admin/login"; throw new Error("Login required"); }
+  let body = {};
+  try { body = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+
+async function loadStats() {
+  const s = await api("/api/stats");
+  $("stats").innerHTML =
+    `<div class="stat"><b>${s.open_tickets}</b>Open tickets</div>` +
+    `<div class="stat"><b>${s.poles_faulty}</b>Faulty poles</div>` +
+    `<div class="stat"><b>${s.poles_offline}</b>Offline poles</div>` +
+    `<div class="stat"><b>${s.poles_total}</b>Total poles</div>` +
+    `<div class="stat"><b>${s.mean_time_to_repair_min === null ? "-" : s.mean_time_to_repair_min + " min"}</b>Mean time to repair</div>`;
+}
+
+async function loadPoles() {
+  const poles = await api("/api/poles");
+  $("poles").innerHTML = poles.length ? poles.map(p => `
+    <tr>
+      <td>${esc(p.id)}</td>
+      <td>${esc(p.name)}</td>
+      <td>${p.lat != null && p.lng != null ? esc(p.lat) + ", " + esc(p.lng) : "-"}</td>
+      <td>${esc(p.lamp_state)}</td>
+      <td>${esc(p.light)}</td>
+      <td>${esc(p.current)}</td>
+      <td>${esc(p.fault)}</td>
+      <td><span class="pill ${cls(p.state)}">${esc(p.state)}</span></td>
+      <td>${p.seconds_ago == null ? "never" : p.seconds_ago + " s ago"}</td>
+    </tr>`).join("") : `<tr><td colspan="9">No poles found.</td></tr>`;
+}
+
+function actionCell(t) {
+  if (!t.next_status) return "Done";
+  if (t.auto_verify && t.next_status === "Verified") return "Auto-verified by sensor";
+  if (t.next_status === "Assigned") {
+    const opts = technicians.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+    return `<select id="tech-${t.id}">${opts}</select> <button onclick="advance(${t.id}, 'Assigned')">Assign</button>`;
+  }
+  return `<button onclick="advance(${t.id}, '${t.next_status}')">Mark ${esc(t.next_status)}</button>`;
+}
+
+async function loadTickets() {
+  const tickets = await api("/api/tickets");
+  $("tickets").innerHTML = tickets.length ? tickets.map(t => `
+    <tr>
+      <td>${t.id}</td>
+      <td>${esc(t.fault_type)}<br><small>${esc(t.description)}</small></td>
+      <td>${esc(t.pole_name || (t.lat != null ? t.lat + ", " + t.lng : null))}</td>
+      <td>${esc(t.source)}</td>
+      <td>${t.report_count}</td>
+      <td><span class="pill ${cls(t.priority)}">${esc(t.priority)}</span></td>
+      <td><span class="pill ${cls(t.status)}">${esc(t.status)}</span></td>
+      <td>${esc(t.assigned_to)}</td>
+      <td>${(t.photos || []).map(p => `<a href="/static/uploads/${encodeURIComponent(p)}" target="_blank"><img class="thumb" src="/static/uploads/${encodeURIComponent(p)}" alt="photo"></a>`).join("") || "-"}</td>
+      <td>${actionCell(t)}</td>
+    </tr>`).join("") : `<tr><td colspan="10">No tickets yet.</td></tr>`;
+}
+
+async function advance(id, status) {
+  const body = {status};
+  if (status === "Assigned") body.technician_id = $("tech-" + id).value;
+  try {
+    const r = await api("/api/tickets/" + id, {
+      method: "PATCH",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body)
+    });
+    say(r.message || `Ticket #${id} is now ${status}.`, "success");
+    refresh();
+  } catch (e) { say(e.message, "error"); }
+}
+
+async function refresh() {
+  try { await Promise.all([loadStats(), loadPoles(), loadTickets()]); }
+  catch (e) { say(e.message, "error"); }
+}
+
+(async () => {
+  try { technicians = await api("/api/technicians"); } catch (e) {}
+  refresh();
+  setInterval(refresh, 10000);
+})();
+</script>
+</body>
+</html>

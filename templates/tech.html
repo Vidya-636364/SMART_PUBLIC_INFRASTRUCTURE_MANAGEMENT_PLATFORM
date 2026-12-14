@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pothole and Streetlight Desk</title>
+<style>
+  :root {
+    --bg: #eef1f4; --panel: #ffffff; --ink: #17212b; --muted: #5b6875; --line: #d5dbe1;
+    --brand: #0b5d7a; --ok: #1f7a4d; --bad: #b3261e; --off: #6f7a85; --warn: #8a5300;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; font-weight: 650; }
+  h2 { font-size: 1.1rem; margin: 32px 0 12px; font-weight: 650; }
+  .summary { color: var(--muted); margin: 0; }
+  .summary b { color: var(--ink); }
+
+  .poles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .pole { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+          padding: 14px; display: flex; gap: 12px; align-items: flex-start; }
+  .lamp { flex: none; width: 18px; height: 18px; border-radius: 50%; margin-top: 4px; background: var(--off); }
+  .pole.ok .lamp { background: var(--ok); box-shadow: 0 0 0 5px #1f7a4d26; }
+  .pole.faulty .lamp { background: var(--bad); box-shadow: 0 0 0 5px #b3261e26; }
+  .pole h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+  .pole .state { margin: 2px 0 0; font-weight: 600; }
+  .pole.ok .state { color: var(--ok); }
+  .pole.faulty .state { color: var(--bad); }
+  .pole.offline .state { color: var(--off); }
+  .pole small { display: block; color: var(--muted); margin-top: 4px; }
+
+  .table-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td small { display: block; color: var(--muted); }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .85rem;
+          font-weight: 600; white-space: nowrap; background: #e3e8ed; color: var(--ink); }
+  .pill.Detected { background: #fbe3e1; color: var(--bad); }
+  .pill.Assigned, .pill.In-Progress { background: #fdecd0; color: var(--warn); }
+  .pill.Repaired { background: #d9ecf3; color: var(--brand); }
+  .pill.Verified { background: #d8efe3; color: var(--ok); }
+  .empty { padding: 20px; color: var(--muted); }
+
+  button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--brand);
+           background: var(--brand); color: #fff; padding: 6px 12px; }
+  button.secondary { background: transparent; color: var(--brand); }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+    outline: 3px solid #0b5d7a66; outline-offset: 2px; }
+
+  form { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px;
+         display: grid; gap: 12px; max-width: 560px; }
+  label { display: grid; gap: 4px; font-weight: 600; }
+  label span.hint { font-weight: 400; color: var(--muted); font-size: .9rem; }
+  input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line);
+                            border-radius: 6px; background: #fff; color: var(--ink); width: 100%; }
+  .row { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+  #msg { min-height: 1.5em; margin: 0; }
+  #msg.error { color: var(--bad); }
+  #msg.success { color: var(--ok); }
+  a { color: var(--brand); }
+  @media (max-width: 480px) { .row { grid-template-columns: 1fr; } }
+</style></head><body><main>
+  <h1>Pothole and Streetlight Desk</h1>
+  <p class="summary">Report a pothole or a faulty streetlight near SMVITM, Bantakal. Reports of the same problem are combined, and more reports raise its priority.</p>
+  <h2>Report an issue</h2>
+  <form id="report">
+    <label>Issue type
+      <select name="category" id="category">
+        <option value="pothole">Pothole</option>
+        <option value="streetlight">Streetlight not working</option>
+      </select>
+    </label>
+    <label id="poleLabel" hidden>Pole
+      <select name="pole_id" id="poleSelect"><option value="">I don't know the pole</option></select>
+    </label>
+    <label>What did you see?
+      <textarea name="description" rows="2"></textarea>
+    </label>
+    <div class="row">
+      <label>Latitude <input name="lat" id="lat" inputmode="decimal"></label>
+      <label>Longitude <input name="lng" id="lng" inputmode="decimal"></label>
+    </div>
+    <div><button type="button" class="secondary" id="locate">Use my location</button> <small style="color:#5b6875">Required for potholes. Reports within 25 m of an open pothole are merged into one ticket.</small></div>
+    <label>Photo <span class="hint" id="photoHint">Required for potholes</span>
+      <input type="file" name="photo" id="photo" accept="image/*">
+    </label>
+    <div><button type="submit">Send report</button></div>
+    <p id="msg" role="status" aria-live="polite"></p>
+  </form>
+
+  <h2>Track your report</h2>
+  <form id="track"><label>Ticket number <input id="tid" inputmode="numeric" required></label>
+    <div><button type="submit">Check status</button></div><p id="trackMsg" role="status" aria-live="polite"></p></form>
+  <p><a href="/admin">Admin login</a></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+async function api(path, options) {
+  const res = await fetch(path, options); let body = {};
+  try { body = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+function showMsg(text, kind) { const m = $("msg"); m.textContent = text; m.className = kind || ""; }
+api("/api/public/poles").then(poles => {
+  $("poleSelect").innerHTML = '<option value="">I don\'t know the pole</option>' + poles.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
+});
+$("category").addEventListener("change", () => {
+  const isLight = $("category").value === "streetlight";
+  $("poleLabel").hidden = !isLight;
+  $("photoHint").textContent = isLight ? "Optional" : "Required for potholes";
+});
+$("locate").addEventListener("click", () => {
+  if (!navigator.geolocation) { showMsg("Location is not available in this browser.", "error"); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => { $("lat").value = pos.coords.latitude.toFixed(6); $("lng").value = pos.coords.longitude.toFixed(6); },
+    () => showMsg("Could not get your location. Type the latitude and longitude instead.", "error"));
+});
+$("report").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); showMsg("Sending...");
+  try {
+    const result = await api("/api/report", {method: "POST", body: new FormData(ev.target)});
+    showMsg(result.message, "success"); ev.target.reset(); $("category").dispatchEvent(new Event("change"));
+  } catch (e) { showMsg(e.message, "error"); }
+});
+$("track").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); const m = $("trackMsg");
+  try {
+    const t = await api("/api/track/" + $("tid").value.trim());
+    m.className = "success"; m.textContent = `Ticket #${t.id}: ${t.fault_type}. Status: ${t.status}. Priority: ${t.priority}. Reports: ${t.report_count}.`;
+  } catch (e) { m.className = "error"; m.textContent = e.message; }
+});
+</script></body></html>
